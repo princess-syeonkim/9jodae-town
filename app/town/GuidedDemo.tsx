@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import DemoStudio from './DemoStudio'
+import { DEMO_CLASS, PRESENTATION_GROUP, guideStatus } from './demo'
+import { useGroupEntry } from './hooks'
 import s from './Entry.module.css'
 
 const CHAPTERS = [
@@ -17,19 +19,27 @@ export default function GuidedDemo() {
   const [i, setI] = useState(0)
   const [paused, setPaused] = useState(false)
   const [role, setRole] = useState<'both' | 'student' | 'teacher'>('both')
+  // 발표용 모둠 기록을 구독해 장별 행동 완료를 감지한다(읽기만 함).
+  const { record, ready } = useGroupEntry('free', DEMO_CLASS, PRESENTATION_GROUP)
   const c = CHAPTERS[i]
+  const st = ready ? guideStatus(i, record) : null
+  const last = i === CHAPTERS.length - 1
   return (
     <div style={{ height: '100dvh', display: 'grid', gridTemplateRows: 'auto 1fr' }}>
       <div className="card" role="region" aria-label="안내 토끼" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <span aria-hidden>🐰</span>
         <strong>{c.t}</strong>
-        {!paused && <span>{c.h}</span>}
-        {paused && <span>일시정지됨</span>}
+        {paused ? <span>일시정지됨</span> : (
+          <span role="status" data-done={st?.done ? '1' : '0'} style={st?.done ? { color: 'var(--pine)', fontWeight: 700 } : undefined}>
+            {st ? `${st.done ? '✓ ' : ''}${st.hint}` : c.h}
+          </span>
+        )}
+        {st && !st.done && !paused && <small style={{ color: 'var(--muted)' }}>({PRESENTATION_GROUP}모둠 기준)</small>}
         <button disabled={i === 0} onClick={() => setI(i - 1)}>이전</button>
-        <button disabled={i === CHAPTERS.length - 1} onClick={() => setI(i + 1)}>건너뛰기</button>
+        <button className={st?.done ? 'primary' : undefined} disabled={last} onClick={() => setI(i + 1)}>{st?.done ? '다음 장 ▶' : '건너뛰기'}</button>
         <button onClick={() => setPaused(!paused)}>{paused ? '다시 시작' : '일시정지'}</button>
         <button onClick={() => setRole(role === 'both' ? 'student' : role === 'student' ? 'teacher' : 'both')}>보기 전환: {role === 'both' ? '둘 다' : role === 'student' ? '학생' : '교사'}</button>
-        <a href="/bridge-town"><button>처음으로</button></a>
+        <button onClick={() => { window.location.href = '/bridge-town' }}>처음으로</button>
       </div>
       <div className={s.guidedBody}>{role === 'both' ? <DemoStudio /> : <DemoStudio role={role} />}</div>
     </div>
