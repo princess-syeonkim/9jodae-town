@@ -3,6 +3,7 @@
 import { ReactNode, useCallback, useMemo, useState } from 'react'
 import type { AidProps, Decision, Interview, Lesson, Record6, ToolProps } from '../shared/contract'
 import { run } from '../shared/engine'
+import { VEHICLE_LABEL } from '../shared/config'
 import type { Mode } from '../shared/store'
 import BridgeSvg, { runSummary } from '../drive/BridgeSvg'
 import { LESSONS, LESSON_IDS, linkTexts, progressOf } from './config'
@@ -36,7 +37,7 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
   const [bridge, setBridge] = useState<null | 'top' | 'bottom'>(null)
   const [localPhase, setLocalPhase] = useState('')
   const open = useMemo<Lesson[]>(() => (openAll || mode !== 'class' ? LESSON_IDS : klass.state.open), [openAll, mode, klass.state.open])
-  const phase = mode === 'class' ? klass.state.phase : localPhase
+  const phase = mode === 'class' ? klass.state.phase : (klass.state.phase || localPhase)
   const { done, bridges } = progressOf(record)
 
   const setView = useCallback((n: Lesson | null) => { setViewRaw(n); onLessonChange?.(n) }, [onLessonChange])
@@ -94,7 +95,7 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
             {bridgeDesign ? <BridgeSvg design={bridgeDesign} view="front" color={bridgeDesign.color} label="학생이 설계한 교량" deflection={bridgeRun?.peak ? { profile: bridgeRun.profile, scale: 1.2 / bridgeRun.peak } : undefined} /> : <p>저장된 설계가 없어요.</p>}
           </div>
           <div>
-            <div>{runSummary(bridgeRun)}</div>
+            <div>{bridgeRun ? `${VEHICLE_LABEL[bridgeRun.vehicle]} 기준 · ` : ''}{runSummary(bridgeRun)}</div>
             <div style={{ color: 'var(--muted)', fontSize: '0.9em' }}>제출됨 · 통과 판정은 기준 보정 전이라 하지 않아요(비교 전용).</div>
             <button onClick={() => setBridge(null)}>닫기</button>
           </div>

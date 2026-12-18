@@ -5,7 +5,7 @@ import type { Lesson, Record6 } from '../shared/contract'
 import { emptyRecord } from '../shared/defaults'
 import { runSummary } from '../drive/BridgeSvg'
 import type { Mode } from '../shared/store'
-import { GROUPS, LESSONS, LESSON_IDS, LESSON_PHASES, progressOf } from './config'
+import { GROUPS, LESSONS, LESSON_IDS, LESSON_PHASES, phaseName, progressOf } from './config'
 import { useAllGroups, useClassState } from './hooks'
 import Shell from './Shell'
 import StudentApp from './StudentApp'
@@ -55,9 +55,11 @@ export default function TeacherApp({ mode, cls, virtual, onExit }: { mode: Mode;
     )
   }
 
+  const groupProgress = GROUPS.map(g => records[g] ? progressOf(records[g]!) : { done: 0, bridges: 0 })
+  const classStatus = `학급 ${GROUPS.length}모둠 · 6차시 완료 ${groupProgress.filter(p => p.done === 6).length}모둠 · 다리 완성 ${groupProgress.filter(p => p.bridges === 2).length}모둠 · 도움 요청 ${helpGroups.length}`
+
   return (
-    <Shell title={`교사 · ${virtual ? '데모 학급' : `${cls} 반`}`} save={klass.save} done={0} bridges={0} onHome={onExit}
-      prev={{ label: '이전', disabled: true }} next={{ label: '다음', disabled: true }}
+    <Shell title={`교사 · ${virtual ? '데모 학급' : `${cls} 반`}`} save={klass.save} status={classStatus} onHome={onExit}
       banner={virtual ? <div className={s.demoBanner} role="status">가상 8모둠 · 실제 학급 데이터가 아니에요</div> : undefined}>
       <div className={s.layout}>
         <section className={`card ${s.controls}`} aria-label="수업 진행">
@@ -78,7 +80,7 @@ export default function TeacherApp({ mode, cls, virtual, onExit }: { mode: Mode;
           <h3>공통 실험 시작 신호</h3>
           <div className={s.row}>
             {phaseChoices.length === 0 && <span className={s.hint}>열린 차시에 진행 신호가 없어요.</span>}
-            {phaseChoices.map(p => <button key={p} className={st.phase === p ? 'primary' : ''} aria-pressed={st.phase === p} onClick={() => klass.update(c => ({ ...c, phase: p }))}>{p}</button>)}
+            {phaseChoices.map(p => <button key={p} className={st.phase === p ? 'primary' : ''} aria-pressed={st.phase === p} onClick={() => klass.update(c => ({ ...c, phase: p }))}>{phaseName(p)}</button>)}
             {st.phase && <button onClick={() => klass.update(c => ({ ...c, phase: '' }))}>신호 끄기</button>}
           </div>
           <p className={s.hint}>학생의 이전/다음 이동은 따로 움직이고, 이 신호만 모두에게 동기화돼요.</p>

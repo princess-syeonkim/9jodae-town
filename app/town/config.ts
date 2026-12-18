@@ -14,11 +14,11 @@ export const lessonOf = (n: number) => LESSONS[n - 1]
 /** 건물 좌표(그림 영역 %). 실제 배경에 맞게 이 한 곳에서만 조정한다. */
 export const MAP_RATIO = 3 / 2
 export const BUILDING_POS: Record<Lesson, { x: number; y: number }> = {
-  1: { x: 26, y: 21 }, 2: { x: 26, y: 49 }, 3: { x: 26, y: 77 },
-  4: { x: 74, y: 21 }, 5: { x: 74, y: 49 }, 6: { x: 74, y: 77 },
+  1: { x: 26, y: 18 }, 2: { x: 26, y: 48 }, 3: { x: 26, y: 78 },
+  4: { x: 74, y: 18 }, 5: { x: 74, y: 48 }, 6: { x: 74, y: 78 },
 }
 /** 4·5차시 산출물 제출 시 설치되는 상단·하단 교량. */
-export const BRIDGE_POS = { top: { y: 35 }, bottom: { y: 63 } }
+export const BRIDGE_POS = { top: { y: 33 }, bottom: { y: 63 } }
 export const BRIDGE_FOR_LESSON: Partial<Record<Lesson, 'top' | 'bottom'>> = { 4: 'top', 5: 'bottom' }
 
 export const IMG = {
@@ -56,3 +56,10 @@ export const LESSON_PHASES: Record<Lesson, string[]> = {
   1: [], 2: [], 3: [], 4: ['L4:design', 'L4:present', 'L4:test', 'L4:compare'],
   5: ['L5:prep', 'L5:draw', 'L5:connect', 'L5:create', 'L5:drive', 'L5:improve'], 6: [],
 }
+
+const PHASE_NAMES: Record<string, string> = {
+  'L4:design': '4차시 설계', 'L4:present': '4차시 발표', 'L4:test': '4차시 실험', 'L4:compare': '4차시 비교',
+  'L5:prep': '5차시 복원·준비', 'L5:draw': '5차시 DRAW', 'L5:connect': '5차시 CONNECT',
+  'L5:create': '5차시 CREATE', 'L5:drive': '5차시 DRIVE', 'L5:improve': '5차시 개선·비교',
+}
+export const phaseName = (p: string) => PHASE_NAMES[p] ?? p

@@ -13,7 +13,7 @@
 .baseFallback { background: var(--snow); }
 .river { position: absolute; left: 43%; width: 14%; top: 0; bottom: 0; background: var(--river); opacity: 0.85; border-radius: 40% 60% 45% 55% / 8% 8% 8% 8%; box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.4), inset -2px 0 0 rgba(255, 255, 255, 0.4); }
 
-.site { position: absolute; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.site { position: absolute; width: 17%; aspect-ratio: 1; transform: translate(-50%, -50%); }
 .art { position: absolute; inset: 0; pointer-events: none; }
 .layer { position: absolute; inset: 0; pointer-events: none; }
 .artImg, .houseSvg { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }

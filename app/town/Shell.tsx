@@ -7,8 +7,10 @@ import s from './Shell.module.css'
 export type ShellProps = {
   title: string
   save: SaveState
-  done: number
-  bridges: number
+  done?: number
+  bridges?: number
+  /** 지정하면 하단 바에 이전·진행도·다음 대신 이 상태 문구만 보여 준다(교사 화면용). */
+  status?: ReactNode
   onHome?: () => void
   prev?: { label: string; onClick?: () => void; disabled?: boolean }
   next?: { label: string; onClick?: () => void; disabled?: boolean }
@@ -22,7 +24,7 @@ const saveText = (v: SaveState) =>
   v.kind === 'saved' ? `저장됨 ${v.at ? new Date(v.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : ''}`
     : v.kind === 'conflict' ? '저장 충돌' : v.kind === 'failed' ? '저장 실패' : v.kind === 'noStorage' ? '저장 불가' : '로컬 예시 저장'
 
-export default function Shell({ title, save, done, bridges, onHome, prev, next, help, extra, banner, children }: ShellProps) {
+export default function Shell({ title, save, done = 0, bridges = 0, status, onHome, prev, next, help, extra, banner, children }: ShellProps) {
   const [panel, setPanel] = useState<null | 'help' | 'settings'>(null)
   const [reduce, setReduce] = useReducedMotion()
   const [volume, setVolume] = useState(0)
@@ -41,8 +43,10 @@ export default function Shell({ title, save, done, bridges, onHome, prev, next, 
         <button aria-expanded={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}>설정</button>
         {onHome && <button onClick={onHome}>마을로</button>}
       </header>
-      {banner}
-      {save.message && bad && <div className={s.alert} role="alert">{save.message}</div>}
+      <div className={s.notices}>
+        {banner}
+        {save.message && bad && <div className={s.alert} role="alert">{save.message}</div>}
+      </div>
       <main className={s.center}>
         {children}
         {panel === 'settings' && (
@@ -60,11 +64,13 @@ export default function Shell({ title, save, done, bridges, onHome, prev, next, 
         )}
       </main>
       <footer className={s.bottom}>
-        <button disabled={prev?.disabled || !prev?.onClick} onClick={prev?.onClick}>◀ {prev?.label ?? '이전'}</button>
-        <div className={s.prog} role="status">차시 {done}/6 · 다리 {bridges}/2
-          <span className={s.dots} aria-hidden>{[1, 2, 3, 4, 5, 6].map(n => <i key={n} data-on={n <= done ? '1' : '0'} />)}</span>
-        </div>
-        <button className="primary" disabled={next?.disabled || !next?.onClick} onClick={next?.onClick}>{next?.label ?? '다음'} ▶</button>
+        {status !== undefined ? <div className={s.prog} role="status">{status}</div> : <>
+          <button disabled={prev?.disabled || !prev?.onClick} onClick={prev?.onClick}>◀ {prev?.label ?? '이전'}</button>
+          <div className={s.prog} role="status">차시 {done}/6 · 다리 {bridges}/2
+            <span className={s.dots} aria-hidden>{[1, 2, 3, 4, 5, 6].map(n => <i key={n} data-on={n <= done ? '1' : '0'} />)}</span>
+          </div>
+          <button className="primary" disabled={next?.disabled || !next?.onClick} onClick={next?.onClick}>{next?.label ?? '다음'} ▶</button>
+        </>}
       </footer>
     </div>
   )

@@ -6,8 +6,8 @@ import { ClassState, Entry, LocalStore, Mode, SaveResult, browserStore, keyOf, n
 
 export type SaveState = { kind: 'idle' | 'saved' | 'conflict' | 'failed' | 'noStorage'; message?: string; at?: number }
 
-function useStore(): LocalStore | null {
-  const [store, setStore] = useState<LocalStore | null>(null)
+function useStore(): LocalStore | null | undefined {
+  const [store, setStore] = useState<LocalStore | null | undefined>(undefined)
   useEffect(() => { const s = browserStore(); setStore(s); return () => s?.close() }, [])
   return store
 }
@@ -23,6 +23,7 @@ function useStored<T extends { v: number; rev: number; updatedAt: number }>(key:
 
   useEffect(() => {
     if (!key) return
+    if (store === undefined) return
     if (!store) { setSave({ kind: 'noStorage', message: '이 브라우저에서는 저장할 수 없어요' }); return }
     const load = () => setValue(store.read(key, freshRef.current))
     load(); setReady(true)
