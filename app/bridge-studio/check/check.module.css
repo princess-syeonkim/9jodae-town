@@ -1,0 +1,203 @@
+/* 개발 전용 독립 검증 화면. 실제 앱의 머리·바닥 자리 대신 얇은 조작 줄을 두고, 아래 틀은 호스트 ToolSlot처럼 높이를 채운다. */
+
+.page {
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f6efe2;
+  color: #203c50;
+  font-family: inherit;
+}
+.loading {
+  margin: auto;
+  font-size: 16px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 12px;
+  background: #fffaf0;
+  border-bottom: 1px solid #e3d3b8;
+}
+.title {
+  margin: 0 6px 0 0;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.badge {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ce6251;
+  color: #fff;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+.field select {
+  min-height: 44px;
+  max-width: 220px;
+  padding: 0 8px;
+  border: 1px solid #cdb894;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #cdb894;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.btn[aria-pressed='true'],
+.btn[aria-pressed='true']:hover:not(:disabled) {
+  background: #203c50;
+  border-color: #203c50;
+  color: #fff;
+}
+.btn:focus-visible,
+.field select:focus-visible,
+.toggle input:focus-visible {
+  outline: 3px solid #d9952b;
+  outline-offset: 2px;
+}
+.status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: #6b5a48;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px;
+}
+.drawer {
+  width: min(400px, 40vw);
+  flex: none;
+  overflow: auto;
+  padding: 10px 12px;
+  border-left: 1px solid #e3d3b8;
+  background: #fffdf8;
+  font-size: 13px;
+}
+.drawer pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f4ede0;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.drawer summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 8px 0;
+}
+.kv dt {
+  color: #6b5a48;
+}
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.table th,
+.table td {
+  padding: 3px 4px;
+  border-bottom: 1px solid #eadcc4;
+  text-align: left;
+}
+.ok {
+  color: #22675b;
+  font-weight: 700;
+}
+.bad {
+  color: #b2483a;
+  font-weight: 700;
+}
+.small {
+  margin: 0;
+  font-size: 13px;
+  color: #6b5a48;
+}
+
+/* 가짜 AI 구조대 자리: 실제 구현이 들어올 칸임을 점선으로 구분한다. */
+.aid {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 2px dashed #d9952b;
+  border-radius: 12px;
+  background: #fffaf0;
+  font-size: 14px;
+}
+.aid h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.quote {
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 3px solid #d9952b;
+  background: #fff;
+  white-space: pre-wrap;
+}
