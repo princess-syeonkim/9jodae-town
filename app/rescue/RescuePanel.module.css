@@ -1,0 +1,19 @@
+.dock { position: fixed; right: 12px; bottom: 12px; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; max-width: min(360px, calc(100vw - 24px)); color: #203c50; font-family: system-ui, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.dock > * { pointer-events: auto; }
+.rabbit { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 4px 12px 4px 6px; background: #fff8e9; border: 2px solid #8a6a3b; border-radius: 22px; box-shadow: 0 2px 0 #8a6a3b66; cursor: pointer; font-size: clamp(13px, 1.1vw, 15px); color: #203c50; }
+.bubble { background: #fff8e9; border: 2px solid #8a6a3b; border-radius: 14px; box-shadow: 0 3px 0 #8a6a3b55; padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; max-height: min(55vh, 420px); width: min(340px, calc(100vw - 24px)); }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.head strong { flex: 1; min-width: 0; }
+.body { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; font-size: clamp(13px, 1.1vw, 15px); line-height: 1.5; }
+.body p { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row input, .form input, .form select { flex: 1; min-width: 0; min-height: 40px; padding: 4px 8px; border: 1px solid #8a6a3b; border-radius: 8px; background: #fff; color: #203c50; }
+.form { display: flex; flex-direction: column; gap: 6px; }
+.form label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.btn { min-height: 44px; min-width: 44px; padding: 4px 10px; border: 1px solid #22675b; border-radius: 10px; background: #e9a83a; color: #203c50; cursor: pointer; font: inherit; }
+.btn[aria-pressed='true'] { background: #22675b; color: #fff8e9; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn:focus-visible, .rabbit:focus-visible { outline: 3px solid #68b7cd; outline-offset: 2px; }
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #68b7cd33; border: 1px solid #68b7cd; }
+.note { font-size: 13px; color: #5a4a2a; }
+.cards { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
