@@ -1,0 +1,11 @@
+.home {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+.home h1 { font-size: var(--fs-big); margin: 0; color: var(--pine); }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
