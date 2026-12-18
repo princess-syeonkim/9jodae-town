@@ -6,8 +6,9 @@ import { DEMO_CLASS, resetDemo, seedDemo } from './demo'
 import StudentApp from './StudentApp'
 import TeacherApp from './TeacherApp'
 import s from './Entry.module.css'
+import ShowcaseApp from '../showcase/ShowcaseApp'
 
-export default function DemoStudio({ role }: { role?: 'student' | 'teacher' } = {}) {
+function DemoStudioDefault({ role }: { role?: 'student' | 'teacher' } = {}) {
   const [ready, setReady] = useState(false)
   const [group, setGroup] = useState(8)
   const [gen, setGen] = useState(0)
@@ -42,4 +43,11 @@ export default function DemoStudio({ role }: { role?: 'student' | 'teacher' } = 
       <div style={role === 'student' ? { display: 'none' } : undefined}>{teacher}</div>
     </div>
   )
+}
+
+export default function DemoStudio(props: { role?: 'student' | 'teacher' } = {}) {
+  const [showcase, setShowcase] = useState<boolean | null>(null)
+  useEffect(() => { setShowcase(new URLSearchParams(window.location.search).get('mode') === 'showcase') }, [])
+  if (showcase === null) return null
+  return showcase ? <ShowcaseApp /> : <DemoStudioDefault {...props} />
 }
