@@ -1,15 +1,23 @@
 'use client'
 
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import type { Lesson, Record6 } from '../shared/contract'
-import { BRIDGE_FOR_LESSON, BRIDGE_POS, BUILDING_POS, IMG, LESSONS, LESSON_IDS, MAP_RATIO, currentLesson, progressOf } from './config'
+import { BRIDGE_FOR_LESSON, BRIDGE_POS, IMG, LESSONS, LESSON_IDS, MAP_RATIO, SITES, currentLesson, progressOf } from './config'
 import s from './Village.module.css'
 
-function SafeImg({ src, className, fallback }: { src: string; className?: string; fallback: ReactNode }) {
+/** 그림이 없거나 깨지면 대체 표현으로 바꾼다(하이드레이션 전에 난 오류도 다시 확인). */
+function SafeImg({ src, className, fallback, onFail }: { src: string; className?: string; fallback: ReactNode; onFail?: () => void }) {
   const [failed, setFailed] = useState(false)
+  const ref = useRef<HTMLImageElement>(null)
+  const fail = () => { setFailed(true); onFail?.() }
+  useEffect(() => {
+    const el = ref.current
+    if (el && el.complete && el.naturalWidth === 0) fail()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src])
   if (failed) return <>{fallback}</>
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className={className} draggable={false} onError={() => setFailed(true)} />
+  return <img ref={ref} src={src} alt="" className={className} draggable={false} decoding="async" onError={fail} />
 }
 
 const ROOFS = ['#ce6251', '#e9a83a', '#22675b', '#ce6251', '#8a6a46', '#68b7cd']
@@ -31,18 +39,51 @@ function House({ n, gray }: { n: Lesson; gray: boolean }) {
 
 type State = 'todo' | 'current' | 'done'
 
-function Building({ n, state, animate, onDone }: { n: Lesson; state: State; animate: boolean; onDone: () => void }) {
+/**
+ * 배경에 그려진 건물은 회색 베일을 걷어 내는 방식으로, 표지판 공간(2·4차시)은 그림 채도로 진행 상태를 보여 준다.
+ * 배경 그림이 없으면 단순한 집 그림으로 대신한다.
+ */
+function Art({ n, state, baseOk }: { n: Lesson; state: State; baseOk: boolean }) {
+  const site = SITES[n]
+  if (site.painted && baseOk) return <div className={s.veil} aria-hidden />
+  return (
+    <div className={s.token} aria-hidden>
+      {site.art
+        ? <SafeImg src={site.art} className={s.tokenImg} fallback={<House n={n} gray={state === 'todo'} />} />
+        : <House n={n} gray={state === 'todo'} />}
+    </div>
+  )
+}
+
+function useCelebrate(animate: boolean, onDone: () => void) {
+  const done = useRef(onDone)
+  done.current = onDone
   useEffect(() => {
     if (!animate) return
-    const t = window.setTimeout(onDone, 1550)
+    const t = window.setTimeout(() => done.current(), 1550)
     return () => window.clearTimeout(t)
-  }, [animate, onDone])
-  const colorClass = animate ? s.fillAnim : state === 'done' ? s.fillFull : state === 'current' ? s.fillPartial : s.fillNone
-  const src = IMG.building(n)
+  }, [animate])
+}
+
+function Site({ n, state, isOpen, animate, guide, compact, baseOk, onDone, onOpen }: {
+  n: Lesson; state: State; isOpen: boolean; animate: boolean; guide: boolean; compact?: boolean; baseOk: boolean
+  onDone: () => void; onOpen?: (n: Lesson) => void
+}) {
+  useCelebrate(animate, onDone)
+  const site = SITES[n]
+  const info = LESSONS[n - 1]
+  const label = state === 'done' ? '완료' : state === 'current' ? '진행 중' : isOpen ? '열림' : '잠김'
   return (
-    <div className={s.art} aria-hidden>
-      <div className={s.layer}><SafeImg src={src} className={`${s.artImg} ${s.gray}`} fallback={<House n={n} gray />} /></div>
-      <div className={`${s.layer} ${colorClass}`}><SafeImg src={src} className={s.artImg} fallback={<House n={n} gray={false} />} /></div>
+    <div className={s.site} style={{ left: `${site.left}%`, top: `${site.top}%`, width: `${site.w}%`, height: `${site.h}%` }}
+      data-state={state} data-kind={site.painted && baseOk ? 'painted' : 'token'} data-anim={animate ? '1' : '0'} data-guide={guide ? '1' : '0'}>
+      <Art n={n} state={state} baseOk={baseOk} />
+      {!compact && (
+        <div className={s.label}>
+          <span className={s.num}>{n}</span> {info.place}
+          <span className={s.status}>{state === 'done' ? '✓ ' : !isOpen ? '🔒 ' : ''}{label}</span>
+        </div>
+      )}
+      <button className={s.hit} onClick={() => onOpen?.(n)} disabled={!onOpen || !isOpen} aria-label={`${n}차시 ${info.place} ${label}`} />
     </div>
   )
 }
@@ -62,10 +103,11 @@ export type VillageProps = {
 export default function Village({ record, open, celebrated, onCelebrated, onOpenLesson, onOpenBridge, compact, highlight, overlay }: VillageProps) {
   const cur = currentLesson(record, open)
   const { done, bridges } = progressOf(record)
+  const [baseOk, setBaseOk] = useState(true)
   return (
     <div className={s.stage}>
       <div className={s.map} style={{ aspectRatio: String(MAP_RATIO) }} data-compact={compact ? '1' : '0'}>
-        <SafeImg src={IMG.base} className={s.base} fallback={<div className={s.baseFallback}><div className={s.river} /></div>} />
+        <SafeImg src={IMG.base} className={s.base} onFail={() => setBaseOk(false)} fallback={<div className={s.baseFallback}><div className={s.river} /></div>} />
         <div className={s.snow} aria-hidden>{Array.from({ length: compact ? 0 : 16 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.7) % 6}s`, animationDuration: `${7 + (i % 5)}s` }} />)}</div>
 
         {(['top', 'bottom'] as const).map(w => {
@@ -83,25 +125,12 @@ export default function Village({ record, open, celebrated, onCelebrated, onOpen
         })}
 
         {LESSON_IDS.map(n => {
-          const done = record.completed.includes(n)
-          const state: State = done ? 'done' : n === cur ? 'current' : 'todo'
-          const isOpen = open.includes(n)
-          const pos = BUILDING_POS[n]
-          const info = LESSONS[n - 1]
-          const animate = done && !celebrated.includes(n) && !!onCelebrated
-          const label = done ? '완료' : n === cur ? '진행 중' : isOpen ? '열림' : '잠김'
+          const isDone = record.completed.includes(n)
+          const state: State = isDone ? 'done' : n === cur ? 'current' : 'todo'
           return (
-            <div key={n} className={s.site} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} data-state={state} data-guide={highlight === n ? '1' : '0'}>
-              <Building n={n} state={state} animate={animate} onDone={() => onCelebrated?.(n)} />
-              {!compact && (
-                <div className={s.label}>
-                  <span className={s.num}>{n}</span> {info.place}
-                  <span className={s.status}>{done ? '✓ ' : ''}{label}</span>
-                </div>
-              )}
-              <button className={s.hit} onClick={() => onOpenLesson?.(n)} disabled={!onOpenLesson || !isOpen}
-                aria-label={`${n}차시 ${info.place} ${label}`} />
-            </div>
+            <Site key={n} n={n} state={state} isOpen={open.includes(n)} compact={compact} baseOk={baseOk}
+              animate={isDone && !celebrated.includes(n) && !!onCelebrated} guide={highlight === n}
+              onDone={() => onCelebrated?.(n)} onOpen={onOpenLesson} />
           )
         })}
         {overlay}

@@ -1,32 +1,39 @@
 import type { Lesson, Record6 } from '../shared/contract'
+import { ASSETS } from '../shared/assets'
+import { LESSONS as LESSON_DEFS } from '../lessons/data'
+import { STEPS as DRIVE_STEPS } from '../drive/logic'
 
 export const LESSONS: { n: Lesson; place: string; title: string; subject: string }[] = [
   { n: 1, place: '마을 조사소', title: '문제 확인 · 마을 조사', subject: '사회' },
-  { n: 2, place: '주민 소통소', title: '문제 확인 · 주민 이야기', subject: '사회' },
-  { n: 3, place: '교량 연구소', title: '계획 · 교량 탐구', subject: '기술' },
-  { n: 4, place: '설계 공방', title: '실행 · 교량 설계', subject: '기술' },
-  { n: 5, place: '교량 제작소', title: '개선 · 교량 제작과 실험', subject: '기술' },
+  { n: 2, place: '주민 소통관', title: '문제 확인 · 주민 이야기', subject: '사회' },
+  { n: 3, place: '교량 연구소', title: '계획 · 교량 탐구', subject: '기술·가정' },
+  { n: 4, place: '교량 설계소', title: '실행 · 교량 설계', subject: '기술·가정' },
+  { n: 5, place: '교량 공방', title: '개선 · 교량 제작과 실험', subject: '기술·가정' },
   { n: 6, place: '마을 회의장', title: '평가 · 마을 회의', subject: '사회' },
 ]
 export const LESSON_IDS: Lesson[] = [1, 2, 3, 4, 5, 6]
 export const lessonOf = (n: number) => LESSONS[n - 1]
 
-/** 건물 좌표(그림 영역 %). 실제 배경에 맞게 이 한 곳에서만 조정한다. */
+/** 마을 배경 그림(1536×1024) 비율. */
 export const MAP_RATIO = 3 / 2
-export const BUILDING_POS: Record<Lesson, { x: number; y: number }> = {
-  1: { x: 26, y: 18 }, 2: { x: 26, y: 48 }, 3: { x: 26, y: 78 },
-  4: { x: 74, y: 18 }, 5: { x: 74, y: 48 }, 6: { x: 74, y: 78 },
+/**
+ * 학습 공간 영역(배경 그림 기준 %, 좌측 상단 원점). 배경에 맞게 이 한 곳에서만 조정한다.
+ * painted: 배경에 건물이 그려져 있음 / 아니면 표지판(art)을 얹는다.
+ */
+export type Site = { left: number; top: number; w: number; h: number; painted: boolean; art?: string }
+export const SITES: Record<Lesson, Site> = {
+  1: { left: 14, top: 6, w: 23, h: 29, painted: true },
+  2: { left: 23, top: 35, w: 12, h: 13, painted: false, art: ASSETS.resident.elder },
+  3: { left: 64, top: 4, w: 25, h: 31, painted: true },
+  4: { left: 61, top: 35, w: 10, h: 10, painted: false, art: ASSETS.drive.draw },
+  5: { left: 10, top: 49, w: 25, h: 31, painted: true },
+  6: { left: 67, top: 45, w: 25, h: 37, painted: true },
 }
-/** 4·5차시 산출물 제출 시 설치되는 상단·하단 교량. */
-export const BRIDGE_POS = { top: { y: 33 }, bottom: { y: 63 } }
+/** 4·5차시 산출물 제출 시 설치되는 상단·하단 교량(배경의 끊긴 길 높이 %). */
+export const BRIDGE_POS = { top: { y: 37 }, bottom: { y: 82 } }
 export const BRIDGE_FOR_LESSON: Partial<Record<Lesson, 'top' | 'bottom'>> = { 4: 'top', 5: 'bottom' }
 
-export const IMG = {
-  base: '/images/village/town-base.png',
-  building: (n: Lesson) => `/images/village/building-0${n}.png`,
-  bridgeFlat: '/images/village/bridge-flat.png',
-  bridgeTruss: '/images/village/bridge-truss.png',
-}
+export const IMG = { base: ASSETS.village }
 
 export const GROUPS = [1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -52,14 +59,19 @@ export function linkTexts(r: Record6): string[] {
   return out
 }
 
+/** 교사 진행 신호 "L{n}:{stepId}": 실제 수업 단계 id(lessons/data, drive/logic)에서 만든다. */
+const stepPhases = (n: Exclude<Lesson, 5>) => LESSON_DEFS[n].steps.map(st => `L${n}:${st.id}`)
 export const LESSON_PHASES: Record<Lesson, string[]> = {
-  1: [], 2: [], 3: [], 4: ['L4:design', 'L4:present', 'L4:test', 'L4:compare'],
-  5: ['L5:prep', 'L5:draw', 'L5:connect', 'L5:create', 'L5:drive', 'L5:improve'], 6: [],
+  1: stepPhases(1), 2: stepPhases(2), 3: stepPhases(3), 4: stepPhases(4),
+  5: DRIVE_STEPS.map(st => st.id), 6: stepPhases(6),
 }
 
-const PHASE_NAMES: Record<string, string> = {
-  'L4:design': '4차시 설계', 'L4:present': '4차시 발표', 'L4:test': '4차시 실험', 'L4:compare': '4차시 비교',
-  'L5:prep': '5차시 복원·준비', 'L5:draw': '5차시 DRAW', 'L5:connect': '5차시 CONNECT',
-  'L5:create': '5차시 CREATE', 'L5:drive': '5차시 DRIVE', 'L5:improve': '5차시 개선·비교',
-}
+export const PHASE_NAMES: Record<string, string> = Object.fromEntries([
+  ...([1, 2, 3, 4, 6] as const).flatMap(n => LESSON_DEFS[n].steps.map(st => [`L${n}:${st.id}`, `${n}차시 ${st.title}`])),
+  ...DRIVE_STEPS.map(st => [st.id, `5차시 ${st.label}`]),
+])
 export const phaseName = (p: string) => PHASE_NAMES[p] ?? p
+export function parsePhase(p: string): { lesson: Lesson; step: string } | null {
+  const m = /^L([1-6]):(.+)$/.exec(p)
+  return m ? { lesson: Number(m[1]) as Lesson, step: m[2] } : null
+}

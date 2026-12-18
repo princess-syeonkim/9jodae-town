@@ -25,10 +25,11 @@
 }
 .root * { box-sizing: border-box; }
 
-.bg_survey { background-image: linear-gradient(rgba(255, 248, 233, 0.35), rgba(255, 248, 233, 0.35)), url('/images/backgrounds/survey-room.png'); }
+/* 1·6차시 배경 그림은 아직 제공되지 않아 단색 그라데이션으로 대체한다(그림이 오면 url만 추가). */
+.bg_survey { background-image: linear-gradient(160deg, #eef6f8 0%, #dcebef 60%, #f3ead6 100%); }
 .bg_research { background-image: linear-gradient(rgba(255, 248, 233, 0.35), rgba(255, 248, 233, 0.35)), url('/images/backgrounds/research-room.png'); }
 .bg_workshop { background-image: linear-gradient(rgba(255, 248, 233, 0.35), rgba(255, 248, 233, 0.35)), url('/images/backgrounds/workshop.png'); }
-.bg_council { background-image: linear-gradient(rgba(255, 248, 233, 0.35), rgba(255, 248, 233, 0.35)), url('/images/backgrounds/council-room.png'); }
+.bg_council { background-image: linear-gradient(160deg, #f6efe0 0%, #eadfc6 60%, #dcebef 100%); }
 
 /* ── 상단 ── */
 .top {

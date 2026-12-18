@@ -81,7 +81,7 @@ export const LESSONS: Record<Exclude<Lesson, 5>, LessonDef> = {
   },
   2: {
     lesson: 2,
-    place: '주민 소통소',
+    place: '주민 소통관',
     subject: '사회 2차시 · 문제 정의',
     bg: 'survey-room',
     steps: [
@@ -196,7 +196,7 @@ export const LESSONS: Record<Exclude<Lesson, 5>, LessonDef> = {
   },
   4: {
     lesson: 4,
-    place: '설계 공방',
+    place: '교량 설계소',
     subject: '기술·가정 4차시 · 실행',
     bg: 'workshop',
     steps: [
