@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lesson, Record6 } from '../shared/contract'
-import { ClassState, Entry, LocalStore, Mode, SaveResult, browserStore, keyOf, newClassState, newEntry } from '../shared/store'
+import { AssessBook, ClassState, Entry, LocalStore, Mode, SaveResult, browserStore, keyOf, newAssessBook, newClassState, newEntry } from '../shared/store'
 
 export type SaveState = { kind: 'idle' | 'saved' | 'conflict' | 'failed' | 'noStorage'; message?: string; at?: number }
 
@@ -67,6 +67,13 @@ export function useClassState(mode: Mode, cls: string, readOnly = false) {
   const key = cls ? keyOf(mode, cls, 'class') : null
   const r = useStored<ClassState>(key, newClassState, readOnly)
   return { state: r.value, update: r.update, save: r.save, ready: r.ready }
+}
+
+/** 교사 전용: 공통 평가 요소별 교사 판단 장부. 학생 화면은 이 칸을 읽지 않는다. */
+export function useAssessBook(mode: Mode, cls: string) {
+  const key = cls ? keyOf(mode, cls, 'assess') : null
+  const r = useStored<AssessBook>(key, newAssessBook)
+  return { book: r.value, update: r.update, save: r.save }
 }
 
 /** 교사 전용: 학급 전체 모둠 기록 읽기. */

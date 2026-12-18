@@ -1,4 +1,4 @@
-import type { Design, Edge, Interview, Lesson, Point, Record6, Resident, Run, Vehicle } from '../shared/contract'
+import type { Assessment, Criterion, Decision, Design, Edge, Interview, Lesson, Point, Record6, Resident, Run, Vehicle } from '../shared/contract'
 import { CELL_M, FIXED_CROSSBEAMS, MATERIAL_LIMIT_M, WIDTH_M } from '../shared/config.ts'
 
 /* ───────── 격자 규약: 좌하단 원점, x 0~12, y 0~5 정수 ───────── */
@@ -426,6 +426,58 @@ export function draftProposal(r: Record6): string {
 
 export const ACTION_KEYS = ['제안 대상', '제안 내용', '전달 방법'] as const
 export const REFLECTION_PROMPTS = ['내 생각이 바뀐 순간', '주민의 목소리에서 배운 점', '우리 동네에서 해 보고 싶은 일'] as const
+
+/* ───────── 교사 평가 근거(과정중심평가) ───────── */
+
+const oneLine = (t?: string) => (t && t.trim() ? t.trim().replace(/\s*\n\s*/g, ' · ') : '—')
+
+/** 공통 평가 요소별 관찰 근거. 학생 기록에서만 모으고 점수는 매기지 않는다(판단은 교사). */
+export function evidenceOf(r: Record6): Record<Criterion, string[]> {
+  const goals = goalsFrom(r)
+  const d = r.decisions
+  const grounded = d.filter((x) => x.evidence.trim() && x.reason.trim()).length
+  const count = (c: Decision['choice']) => d.filter((x) => x.choice === c).length
+  return {
+    problem: [
+      `1차시 문제: ${oneLine(r.problem)} (지도 표시 ${r.marks.length}곳)`,
+      `2차시 주민 인터뷰 ${r.interviews.length}회 · 우선순위: ${oneLine(r.priority)}`,
+      `성공 기준: ${r.criteria.join(' / ') || '—'} · 시험 차량: ${r.vehicle ? VEHICLE_TEXT[r.vehicle] : '—'}`,
+    ],
+    principle: [
+      `3차시 선택 근거: ${oneLine(r.strategy)}`,
+      `4차시 해석: ${oneLine(r.interpretation)}`,
+      `5차시 해석: ${oneLine(r.driveInterpretation)}`,
+    ],
+    evidence: [
+      `실험: 4차시 ${runLabel(r.labRun ?? r.labTry)} · 5차시 ${runLabel(r.first)}→${runLabel(r.last)} (${r.history?.length ?? 0}회)`,
+      `4차시 개선 계획: ${oneLine(r.plan)}`,
+      `5차시 개선 계획: ${oneLine(r.drivePlan)} · 근거: ${oneLine(r.driveJustification)}`,
+      `AI 질문 판단 ${d.length}건(근거 갖춤 ${grounded}) · 수용 ${count('accept')} · 보류 ${count('hold')} · 거부 ${count('reject')}`,
+    ],
+    social: [
+      `목표 판정(자기평가): ${goals.length ? goals.map((g) => g.level || '미판정').join(', ') : '—'}`,
+      `SDG ${oneLine(r.sdg)} · 제안서 ${r.proposal.trim() ? '확정' : '미확정'} · 우리 동네 제안 ${r.action.trim() ? '작성' : '—'}`,
+      `남은 한계: ${oneLine(r.limits)}`,
+      `공청회 받은 질문(동료평가): ${oneLine(parseFields(r.notes[6])['받은 질문'])}`,
+    ],
+  }
+}
+
+export type AssessStatus = { self: string; peer: string; teacher: string }
+
+/** 자기·동료·교사 평가의 진행 상태(교사 화면 요약용). */
+export function assessStatus(r: Record6, a?: Assessment): AssessStatus {
+  const goals = goalsFrom(r)
+  const judged = goals.filter((g) => g.level && g.evidence.trim()).length
+  const refl = r.reflection.filter((t) => t.trim()).length
+  const heard = parseFields(r.notes[6])['받은 질문']?.trim()
+  const n = a ? Object.values(a.levels).filter(Boolean).length : 0
+  return {
+    self: `${goals.length ? `목표 판정 ${judged}/${goals.length}` : '성공 기준 없음'} · 성찰 ${refl}/3`,
+    peer: heard ? '공청회 질문·답 기록됨' : '공청회 기록 없음',
+    teacher: n ? `공통 요소 ${n}/4 판단${a?.note.trim() ? ' · 메모 있음' : ''}` : '판단 전',
+  }
+}
 
 /* ───────── 차시별 완료 조건 ───────── */
 

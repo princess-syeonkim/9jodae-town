@@ -37,7 +37,8 @@ function Panel({ p, lesson }: { p: ToolProps; lesson: Mine }) {
   const def = LESSONS[lesson]
   const steps = def.steps
   const saver = useSaverRoot(p.patch)
-  const [idx, setIdx] = useStepIndex(`lessons:g${p.group}:L${lesson}`, steps.length)
+  // 교사 화면은 모둠을 바꿔 봐도 같은 수업 단계에 머물고, 같은 탭의 학생 화면(체험판)과 단계 저장이 섞이지 않는다.
+  const [idx, setIdx] = useStepIndex(p.role === 'teacher' ? `lessons:t:L${lesson}` : `lessons:g${p.group}:L${lesson}`, steps.length)
   const [help, setHelp] = useState(false)
   const [confirm, setConfirm] = useState<string[] | null>(null)
   const step = steps[idx]
@@ -70,7 +71,7 @@ function Panel({ p, lesson }: { p: ToolProps; lesson: Mine }) {
           <span className={s.subject}>{def.subject} · {p.group}모둠{teacher ? ' · 교사' : ''}</span>
           <span className={s.spacer} />
           <span className={`${s.status} ${saver.status !== 'idle' ? s[`status_${saver.status}`] : ''}`} role="status" aria-live="polite">{STATUS_TEXT[saver.status]}</span>
-          <button type="button" className={`${s.btn} ${help ? s.chipOn : ''}`} aria-expanded={help} onClick={() => setHelp(!help)}>구조대</button>
+          <button type="button" className={`${s.btn} ${help ? s.chipOn : ''}`} aria-expanded={help} onClick={() => setHelp(!help)}>{teacher ? '교사용 도우미' : '구조대'}</button>
           <button type="button" className={s.btn} onClick={() => saver.flushAll()}>중간 저장</button>
           <button type="button" className={`${s.btn} ${s.ghost}`} onClick={() => leave(p.home)}>마을로</button>
         </header>
@@ -92,9 +93,10 @@ function Panel({ p, lesson }: { p: ToolProps; lesson: Mine }) {
             {!teacher && <View key={step.id} p={p} stepId={step.id} goStep={goStep} />}
           </main>
           {help ? (
-            <div className={s.stack}>
-              <Aid p={p} kind="tour" student="" title="구조대" fallback={<p className={s.muted}>지금 할 일: {step.task}<br />막히면 완료 조건을 다시 읽고, 모둠 친구 한 명에게 설명해 보세요.</p>} />
-              <button type="button" className={s.btn} onClick={() => setHelp(false)}>구조대 닫기</button>
+            <div className={s.aside}>
+              {/* 교사 화면에서는 같은 자리에 교사용 도우미(관찰 근거·개입 신호·발문 추천)를 연다. */}
+              <Aid p={p} kind={teacher ? 'teacher' : 'tour'} student="" title={teacher ? `${p.group}모둠 · 교사용 도우미` : '구조대'} fallback={<p className={s.muted}>지금 할 일: {step.task}<br />막히면 완료 조건을 다시 읽고, 모둠 친구 한 명에게 설명해 보세요.</p>} />
+              <button type="button" className={s.btn} onClick={() => setHelp(false)}>{teacher ? '도우미 닫기' : '구조대 닫기'}</button>
             </div>
           ) : teacher ? (
             <TeacherSide p={p} step={step} lesson={lesson} />

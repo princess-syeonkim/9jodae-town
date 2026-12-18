@@ -1,5 +1,5 @@
 /** 공용 해석·재료 설정. 한 곳에서만 수정한다. 실제 차량 제원이나 실제 교량 강도를 뜻하지 않는다. */
-import type { Decision, Vehicle } from './contract'
+import type { Criterion, Decision, Level, Vehicle } from './contract'
 
 export const ENGINE_VERSION = 'pin-truss-2d-v1'
 export const EA = 1
@@ -20,3 +20,11 @@ export const DECK_XS = [0, 2, 4, 6, 8, 10, 12]
 /** AI 질문에 대한 학생 판단과 응답 출처의 화면 표기 */
 export const CHOICE_LABEL: Record<Decision['choice'], string> = { accept: '수용', hold: '보류', reject: '거부' }
 export const SOURCE_LABEL: Record<Decision['source'], string> = { live: 'AI 연결', card: '질문 카드' }
+/** 공통 평가 요소: 모둠별 성공 기준이 달라도 모든 모둠에 같은 준거로 본다. 판단은 교사가 한다. */
+export const CRITERIA: { id: Criterion; label: string }[] = [
+  { id: 'problem', label: '문제 정의' },
+  { id: 'principle', label: '구조 원리 적용' },
+  { id: 'evidence', label: '근거 기반 개선과 판단' },
+  { id: 'social', label: '사회적 타당성·지속가능성' },
+]
+export const ASSESS_LEVELS: Level[] = ['상', '중', '하']

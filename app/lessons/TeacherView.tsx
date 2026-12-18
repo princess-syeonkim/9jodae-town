@@ -1,13 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { Lesson, Record6, ToolProps } from '../shared/contract'
+import type { Assessment, Criterion, Lesson, Level as AssessLevel, Record6, ToolProps } from '../shared/contract'
+import { ASSESS_LEVELS } from '../shared/config'
 import s from './lessons.module.css'
 import DesignView from './DesignView'
 import Timer from './Timer'
 import { RUBRIC } from './data'
 import type { StepDef } from './data'
-import { VEHICLE_TEXT, extraMembers, goalsFrom, lessonMissing, parseFields, runLabel, serializeDesign, sharedScale } from './model'
+import { VEHICLE_TEXT, evidenceOf, extraMembers, lessonMissing, parseFields, runLabel, serializeDesign, sharedScale } from './model'
 
 const GROUP_NOS = [1, 2, 3, 4, 5, 6, 7, 8]
 const ANON = ['가', '나', '다', '라', '마', '바', '사', '아']
@@ -72,7 +73,7 @@ export function TeacherSide({ p, step, lesson }: { p: ToolProps; step: StepDef; 
 /** 교사 가운데 화면: 차시별 학급 보기. */
 export function TeacherBoard({ p, lesson }: { p: ToolProps; lesson: Lesson }) {
   if (lesson === 4) return <Compare4 groups={p.groups} />
-  if (lesson === 6) return <Rubric groups={p.groups} />
+  if (lesson === 6) return <Rubric p={p} />
   return <Summary groups={p.groups} lesson={lesson} />
 }
 
@@ -149,22 +150,26 @@ function Compare4({ groups }: { groups: ToolProps['groups'] }) {
   )
 }
 
-function Rubric({ groups }: { groups: ToolProps['groups'] }) {
-  const [g, setG] = useState(1)
-  const [levels, setLevels] = useState<Record<string, number>>({})
-  const r = groups[g]
-  const evidence = (area: string): string[] => {
-    if (!r) return []
-    if (area === '문제 정의') return [`문제: ${r.problem || '—'}`, `요구·충돌: ${r.needs ? '작성' : '—'}`, `기준: ${r.criteria.join(' / ') || '—'}`]
-    if (area === '구조 원리 적용') return [`선택 근거: ${r.strategy || '—'}`, `4차시 해석: ${r.interpretation || '—'}`, `5차시 해석: ${r.driveInterpretation || '—'}`]
-    if (area === '개선 판단') return [`4차시 계획: ${r.plan || '—'}`, `5차시 계획: ${r.drivePlan || '—'}`, `5차시 근거: ${r.driveJustification || '—'}`, `실험: 4차시 ${runLabel(r.labRun ?? r.labTry)}, 5차시 ${runLabel(r.first)}→${runLabel(r.last)}`]
-    const goals = goalsFrom(r)
-    return [`목표 판정: ${goals.map((x) => x.level || '미판정').join(', ') || '—'}`, `제안: ${r.action ? '작성' : '—'}`, `한계: ${r.limits || '—'}`]
+function Rubric({ p }: { p: ToolProps }) {
+  const groups = p.groups
+  const [g, setG] = useState(GROUP_NOS.includes(p.group) ? p.group : 1)
+  // 교사 전용 평가 장부(p.assess)가 주입되면 거기에 저장하고, 없으면(단독 실행) 이 화면에만 둔다.
+  const [local, setLocal] = useState<Record<number, Assessment>>({})
+  const saved = p.assess ? p.assess.get(g) : local[g]
+  const levels = saved?.levels ?? {}
+  const write = (a: Assessment) => (p.assess ? p.assess.set(g, a) : setLocal((m) => ({ ...m, [g]: a })))
+  const pick = (id: Criterion, lv: AssessLevel) => {
+    const next = { ...levels }
+    if (next[id] === lv) delete next[id]
+    else next[id] = lv
+    write({ levels: next, note: saved?.note ?? '', at: Date.now() })
   }
+  const r = groups[g]
+  const ev = r ? evidenceOf(r) : null
   return (
     <section className={s.card}>
       <div className={s.row}>
-        <h3 className={s.cardTitle} style={{ margin: 0 }}>평가 기준 · 관찰 근거 (자동 채점 없음)</h3>
+        <h3 className={s.cardTitle} style={{ margin: 0 }}>공통 평가 요소 · 관찰 근거 (자동 채점 없음)</h3>
         <span className={s.spacer} />
         <select className={s.input} style={{ width: 'auto' }} value={g} onChange={(e) => setG(Number(e.target.value))} aria-label="모둠 선택">
           {GROUP_NOS.map((n) => <option key={n} value={n}>{n}모둠</option>)}
@@ -172,29 +177,33 @@ function Rubric({ groups }: { groups: ToolProps['groups'] }) {
       </div>
       {!r && <p className={s.muted}>이 모둠 기록이 없어요.</p>}
       <table className={s.table}>
-        <thead><tr><th scope="col">영역</th><th scope="col">관찰 근거</th><th scope="col">교사 판단(이 화면에만)</th></tr></thead>
+        <thead><tr><th scope="col">평가 요소</th><th scope="col">관찰 근거(학생 기록)</th><th scope="col">교사 판단{p.assess ? ' · 저장됨' : ' (이 화면에만)'}</th></tr></thead>
         <tbody>
-          {RUBRIC.map((row) => {
-            const k = `${g}:${row.area}`
-            return (
-              <tr key={row.area}>
-                <th scope="row">{row.area}</th>
-                <td><ul style={{ margin: 0, paddingLeft: 16 }}>{evidence(row.area).map((t) => <li key={t}>{t}</li>)}</ul></td>
-                <td>
-                  <div className={s.stack} style={{ gap: 4 }}>
-                    {row.levels.map((l, i) => (
-                      <button key={l} type="button" className={`${s.chip} ${levels[k] === i ? s.chipOn : ''}`} aria-pressed={levels[k] === i} onClick={() => setLevels({ ...levels, [k]: i })} style={{ textAlign: 'left' }}>
-                        {['상', '중', '하'][i]} · {l}
+          {RUBRIC.map((row) => (
+            <tr key={row.id}>
+              <th scope="row">{row.area}</th>
+              <td><ul style={{ margin: 0, paddingLeft: 16 }}>{(ev?.[row.id] ?? []).map((t) => <li key={t}>{t}</li>)}</ul></td>
+              <td>
+                <div className={s.stack} style={{ gap: 4 }}>
+                  {row.levels.map((l, i) => {
+                    const lv = ASSESS_LEVELS[i]
+                    return (
+                      <button key={l} type="button" className={`${s.chip} ${levels[row.id] === lv ? s.chipOn : ''}`} aria-pressed={levels[row.id] === lv} onClick={() => pick(row.id, lv)} style={{ textAlign: 'left' }}>
+                        {lv} · {l}
                       </button>
-                    ))}
-                  </div>
-                </td>
-              </tr>
-            )
-          })}
+                    )
+                  })}
+                </div>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
-      {r && parseFields(r.notes[6])['받은 질문'] && <p className={s.muted}>공청회 받은 질문: {parseFields(r.notes[6])['받은 질문']}</p>}
+      <label className={s.label} style={{ marginTop: 8 }}>
+        교사 메모(피드백할 점)
+        <textarea key={g} className={s.textarea} rows={2} defaultValue={saved?.note ?? ''}
+          onBlur={(e) => { if (e.target.value !== (saved?.note ?? '')) write({ levels, note: e.target.value, at: Date.now() }) }} />
+      </label>
     </section>
   )
 }

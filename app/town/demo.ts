@@ -3,7 +3,7 @@ import { VEHICLE_LABEL } from '../shared/config'
 import { emptyRecord } from '../shared/defaults'
 import { run } from '../shared/engine'
 import { pratt, warren } from '../shared/fixtures'
-import { ClassState, Entry, LocalStore, keyOf, newClassState, newEntry } from '../shared/store'
+import { AssessBook, ClassState, Entry, LocalStore, keyOf, newAssessBook, newClassState, newEntry } from '../shared/store'
 import { composeFields, composeGoals } from '../lessons/model'
 import { RESIDENT_INFO, residentCard } from '../rescue/content'
 
@@ -214,6 +214,9 @@ export function resetDemo(store: LocalStore): void {
   }
   const ck = keyOf('free', DEMO_CLASS, 'class')
   store.write<ClassState>(ck, demoClass(), store.read<ClassState>(ck, newClassState).rev, newClassState)
+  // 리허설 중 남긴 교사 평가도 함께 비운다.
+  const ak = keyOf('free', DEMO_CLASS, 'assess')
+  store.write<AssessBook>(ak, newAssessBook(), store.read<AssessBook>(ak, newAssessBook).rev, newAssessBook)
 }
 
 const edgeKeys = (d?: Design) => (d?.edges ?? []).map(e => [e.a, e.b].sort().join('-')).sort().join(',')

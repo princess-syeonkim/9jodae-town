@@ -1,4 +1,4 @@
-import type { Lesson, Record6 } from './contract'
+import type { Assessment, Lesson, Record6 } from './contract'
 import { emptyRecord } from './defaults'
 
 export type Mode = 'class' | 'free' | 'guided' | 'preview'
@@ -15,6 +15,8 @@ export type ClassState = {
   help: Record<string, { at: number; text: string }>
   followups: Record<string, string>
 }
+/** 교사 평가 장부(모둠 번호 → 공통 평가 요소별 판단). 학생 화면이 읽는 학급 상태와 분리한 교사 전용 칸. */
+export type AssessBook = { v: number; rev: number; updatedAt: number; groups: Record<string, Assessment> }
 export type SaveResult = { status: 'saved' | 'conflict' | 'failed'; message?: string }
 
 export interface StorageLike {
@@ -22,7 +24,7 @@ export interface StorageLike {
   setItem(k: string, v: string): void
 }
 
-export const keyOf = (mode: Mode, cls: string, slot: number | 'class') => `bt:v${STORE_VERSION}:${mode}:${cls.trim().toUpperCase()}:${slot}`
+export const keyOf = (mode: Mode, cls: string, slot: number | 'class' | 'assess') => `bt:v${STORE_VERSION}:${mode}:${cls.trim().toUpperCase()}:${slot}`
 
 export function newEntry(): Entry {
   return { v: STORE_VERSION, rev: 0, updatedAt: 0, record: emptyRecord(), celebrated: [] }
@@ -32,6 +34,9 @@ export function newClassState(): ClassState {
     v: STORE_VERSION, rev: 0, updatedAt: 0, open: [1], phase: '', timer: { endsAt: null, remainingMs: null },
     goal: '', question: '', help: {}, followups: {},
   }
+}
+export function newAssessBook(): AssessBook {
+  return { v: STORE_VERSION, rev: 0, updatedAt: 0, groups: {} }
 }
 
 type Versioned = { v: number; rev: number }

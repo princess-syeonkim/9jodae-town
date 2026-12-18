@@ -1,4 +1,4 @@
-import type { Lesson, Resident, Vehicle } from '../shared/contract'
+import type { Criterion, Lesson, Resident, Vehicle } from '../shared/contract'
 
 export type StepDef = {
   id: string
@@ -324,10 +324,13 @@ export const VEHICLE_HINT: Record<Vehicle, string> = {
   truck: '시장·공장의 무거운 짐',
 }
 
-/** 4·6차시 교사 평가 기준: 관찰 근거만 제시, 자동 채점 없음 */
+/**
+ * 교사 평가 기준(공통 평가 요소 4가지, contract의 Criterion과 같은 순서): 관찰 근거만 제시, 자동 채점 없음.
+ * levels는 상·중·하 순서의 수준 기술.
+ */
 export const RUBRIC = [
-  { area: '문제 정의', levels: ['주민 요구와 충돌을 근거로 측정 가능한 기준을 세움', '요구는 정리했으나 기준이 모호함', '문제와 해결책을 구분하지 못함'] },
-  { area: '구조 원리 적용', levels: ['삼각형·인장·압축을 설계 이유로 설명함', '원리를 말하나 도면과 연결이 약함', '원리 없이 모양만 그림'] },
-  { area: '개선 판단', levels: ['실험 근거로 바꿀 위치와 예상 효과를 제시함', '바꿀 위치는 있으나 근거가 약함', '실험 결과를 판단에 쓰지 않음'] },
-  { area: '해결안 제안', levels: ['대상·내용·방법이 구체적이고 한계를 밝힘', '제안은 있으나 대상·방법이 막연함', '제안이 없거나 기록과 무관함'] },
-] as const
+  { id: 'problem', area: '문제 정의', levels: ['주민 요구와 충돌을 근거로 측정 가능한 기준을 세움', '요구는 정리했으나 기준이 모호함', '문제와 해결책을 구분하지 못함'] },
+  { id: 'principle', area: '구조 원리 적용', levels: ['삼각형·인장·압축을 설계 이유로 설명함', '원리를 말하나 도면과 연결이 약함', '원리 없이 모양만 그림'] },
+  { id: 'evidence', area: '근거 기반 개선과 판단', levels: ['실험 근거로 바꿀 위치와 예상 효과를 제시하고, AI 질문도 근거로 수용·보류·거부함', '바꿀 위치는 있으나 근거가 약함', '실험 결과를 판단에 쓰지 않음'] },
+  { id: 'social', area: '사회적 타당성·지속가능성', levels: ['주민 요구·SDG와 이어 대상·내용·방법을 구체적으로 제안하고 한계를 밝힘', '제안은 있으나 주민 요구·지속가능성과의 연결이 막연함', '제안이 없거나 기록·주민 요구와 무관함'] },
+] as const satisfies readonly { id: Criterion; area: string; levels: readonly [string, string, string] }[]

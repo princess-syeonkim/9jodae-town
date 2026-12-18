@@ -22,6 +22,8 @@
   line-height: 1.5;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  /* 체험판처럼 화면을 나눠 쓸 때도 뷰포트가 아니라 이 패널 너비로 배치한다(아래 @container). */
+  container-type: inline-size;
 }
 .root * { box-sizing: border-box; }
 
@@ -233,5 +235,17 @@
 @media (max-width: 1100px) {
   .bodyTeacher { grid-template-columns: minmax(0, 1fr) 260px; }
   .split { grid-template-columns: minmax(0, 1fr); }
+  .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 도우미 열: 내용이 길어져도 잘리지 않고 이 열만 스크롤된다. */
+.aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow: auto; padding: 8px; }
+.aside > * { flex: none; }
+
+@container (max-width: 760px) {
+  .bodyTeacher { grid-template-columns: minmax(0, 1fr) minmax(200px, 40%); }
+  .taskBar { grid-template-columns: minmax(0, 1fr); }
+  .stepTitle { grid-row: auto; white-space: normal; }
+  .split, .split3 { grid-template-columns: minmax(0, 1fr); }
   .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

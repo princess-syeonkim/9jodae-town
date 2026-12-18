@@ -74,6 +74,9 @@ function Editor({ design, mode, onAdd, onRemove, onTie }: {
 }
 
 function Teacher({ props }: { props: ToolProps }) {
+  const focus = props.groups[props.group]
+  // 교사용 도우미: 살펴보는 모둠의 실제 기록으로 관찰 근거·개입 신호·발문을 추천한다(판단은 교사).
+  const helper = focus ? props.aid({ kind: 'teacher', student: '' }) : null
   return (
     <div className={s.teacher}>
       <div className="card">
@@ -92,7 +95,7 @@ function Teacher({ props }: { props: ToolProps }) {
           const st = r ? stepStatus(r) : '시작 전'
           const label = STEPS.find(x => x.id === st.replace(':done', ''))?.label ?? st
           return (
-            <div key={g} className="card">
+            <div key={g} className="card" style={g === props.group ? { outline: '3px solid var(--honey)' } : undefined} aria-current={g === props.group ? 'true' : undefined}>
               <strong>{g}모둠</strong>
               <div>{r ? `${label}${st.endsWith('done') ? ' 완료' : ''}` : '기록 없음'}</div>
               <div className={s.hint}>{r ? `실험 ${r.history?.length ?? 0}회 · ${runSummary(r.last ?? r.first)}` : ''}</div>
@@ -100,6 +103,12 @@ function Teacher({ props }: { props: ToolProps }) {
           )
         })}
       </div>
+      {helper && (
+        <div className="card">
+          <h3>{props.group}모둠 · 교사용 도우미</h3>
+          {helper}
+        </div>
+      )}
     </div>
   )
 }
