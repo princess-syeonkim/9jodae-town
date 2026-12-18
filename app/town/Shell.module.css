@@ -1,0 +1,18 @@
+.shell { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; background: var(--snow); }
+.top { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: var(--border); background: var(--paper); flex-wrap: wrap; min-width: 0; }
+.title { font-size: var(--fs-title); color: var(--pine); min-width: 0; }
+.save { font-size: 0.85em; padding: 2px 10px; border: var(--border); border-radius: 999px; }
+.save[data-bad='1'] { background: var(--brick); color: var(--snow); border-color: var(--brick); }
+.spacer { flex: 1; }
+.vol { display: flex; align-items: center; gap: 6px; font-size: 0.85em; }
+.vol input { width: 80px; }
+.alert { background: #fbe3dd; color: var(--brick); padding: 6px 12px; font-weight: 700; }
+.center { position: relative; min-height: 0; min-width: 0; padding: 10px 12px; overflow: hidden; }
+.drawer { position: absolute; top: 8px; right: 12px; z-index: 20; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.check { display: flex; gap: 8px; align-items: center; min-height: var(--tap); }
+.note { color: var(--muted); font-size: 0.9em; margin: 0; }
+.bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: var(--border); background: var(--paper); }
+.prog { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; border: var(--border); background: var(--snow); }
+.dots i[data-on='1'] { background: var(--honey); }

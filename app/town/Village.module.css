@@ -1,0 +1,58 @@
+.stage { position: relative; width: 100%; height: 100%; min-height: 0; container-type: size; display: grid; place-items: center; }
+.map {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1.5));
+  max-height: 100cqh;
+  background: var(--snow);
+  border-radius: var(--radius);
+  border: var(--border);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.base, .baseFallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.baseFallback { background: var(--snow); }
+.river { position: absolute; left: 43%; width: 14%; top: 0; bottom: 0; background: var(--river); opacity: 0.85; border-radius: 40% 60% 45% 55% / 8% 8% 8% 8%; box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.4), inset -2px 0 0 rgba(255, 255, 255, 0.4); }
+
+.site { position: absolute; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.art { position: absolute; inset: 0; pointer-events: none; }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.artImg, .houseSvg { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.gray { filter: grayscale(1) brightness(1.15) opacity(0.85); }
+.fillNone { clip-path: inset(100% 0 0 0); }
+.fillPartial { clip-path: inset(55% 0 0 0); }
+.fillFull { clip-path: inset(0 0 0 0); }
+.fillAnim { animation: fillUp 1.5s ease-out forwards; }
+@keyframes fillUp { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+.site[data-state='current'] .art { filter: drop-shadow(0 0 8px rgba(233, 168, 58, 0.8)); }
+.site[data-guide='1'] .art { filter: drop-shadow(0 0 10px rgba(206, 98, 81, 0.9)); }
+
+.hit {
+  position: absolute; left: 50%; top: 62%; width: 60%; height: 40%; min-width: 44px; min-height: 44px;
+  transform: translate(-50%, -50%); background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 12px;
+  transition: transform 0.15s;
+}
+.hit:hover:not(:disabled) { background: rgba(233, 168, 58, 0.15); transform: translate(-50%, -50%) scale(1.06); }
+.hit:disabled { cursor: not-allowed; }
+.hit:focus-visible { outline: 3px solid var(--honey); }
+.label {
+  position: absolute; left: 50%; top: 92%; transform: translateX(-50%); white-space: nowrap;
+  background: var(--paper); border: var(--border); border-radius: 999px; padding: 2px 10px; font-size: clamp(11px, 1.9cqw, 16px);
+  pointer-events: none; box-shadow: var(--shadow);
+}
+.num { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--pine); color: var(--snow); font-weight: 700; }
+.status { margin-left: 6px; color: var(--muted); }
+
+.bridge, .bridgeSlot { position: absolute; left: 50%; transform: translate(-50%, -50%); width: 22%; height: 7%; }
+.bridge { background: transparent; border: 0; box-shadow: none; padding: 0; min-height: 44px; }
+.bridge svg { width: 100%; height: 100%; display: block; }
+.bridge:hover:not(:disabled) { filter: brightness(1.1); background: transparent; }
+.bridgeTag { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: clamp(10px, 1.6cqw, 14px); background: var(--paper); border: var(--border); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+.bridgeSlot { border: 2px dashed rgba(32, 60, 80, 0.25); border-radius: 6px; pointer-events: none; }
+
+.snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.snow i { position: absolute; top: -4%; width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: 0.85; animation-name: fall; animation-iteration-count: infinite; animation-timing-function: linear; }
+@keyframes fall { to { transform: translateY(900px) translateX(14px); } }
+:global(html[data-reduce='1']) .snow { display: none; }
+:global(html[data-reduce='1']) .fillAnim { animation-duration: 0.001s; }
+
+.progress { position: absolute; left: 10px; bottom: 8px; background: var(--paper); border: var(--border); border-radius: 999px; padding: 4px 14px; font-weight: 700; }
