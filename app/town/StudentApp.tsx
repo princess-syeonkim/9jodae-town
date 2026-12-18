@@ -6,9 +6,9 @@ import { run } from '../shared/engine'
 import { VEHICLE_LABEL } from '../shared/config'
 import type { Mode } from '../shared/store'
 import BridgeSvg, { runSummary } from '../drive/BridgeSvg'
-import { LESSONS, LESSON_IDS, linkTexts, progressOf } from './config'
+import { LESSONS, LESSON_IDS, linkTexts, parsePhase, phaseName, progressOf } from './config'
 import { useClassState, useGroupEntry } from './hooks'
-import Shell from './Shell'
+import Shell, { SignalBar } from './Shell'
 import { RescueSlot, ToolSlot } from './slots'
 import Village from './Village'
 
@@ -71,6 +71,14 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
   } : null
 
   const help = klass.state.followups[String(group)]
+  // 교사 진행 신호가 다른 차시를 가리키면 마을·다른 차시 화면 위에 알려 준다. 이동은 학생이 고른다.
+  const signal = parsePhase(phase)
+  const signalBar = signal && signal.lesson !== view && open.includes(signal.lesson) ? (
+    <SignalBar>
+      선생님 안내: 「{phaseName(phase)}」
+      <button className="primary" onClick={() => setView(signal.lesson)}>{signal.lesson}차시로 가기</button>
+    </SignalBar>
+  ) : null
   const helpPanel = (
     <div>
       <h3>도움이 필요하면 알려요</h3>
@@ -90,7 +98,7 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
       save={save} done={done} bridges={bridges}
       // 1·2·3·4·6차시 모듈은 저장을 마친 뒤 나가는 자체 '마을로' 버튼이 있어 겉 버튼을 숨긴다(중복·미저장 이탈 방지).
       onHome={!view ? onExit : view === 5 ? () => setView(null) : undefined}
-      help={helpPanel} extra={extra} banner={banner}
+      help={helpPanel} extra={extra} banner={banner || signalBar ? <>{banner}{signalBar}</> : undefined}
       status={view ? `${view}차시 활동 중 · 단계 이동은 화면 안의 버튼으로 · 차시 ${done}/6 · 다리 ${bridges}/2` : undefined}
       prev={{ label: '이전', disabled: true }}
       next={{ label: '다음', disabled: true }}

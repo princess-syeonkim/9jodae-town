@@ -67,11 +67,14 @@ function Teacher({ props }: { props: ToolProps }) {
   return (
     <div className={s.teacher}>
       <div className="card">
-        <h3>5차시 교사 진행 신호</h3>
+        <h3>5차시 수업 진행 신호</h3>
         <div className={s.row}>
           {STEPS.map(st => <button key={st.id} className={props.phase === st.id ? 'primary' : ''} onClick={() => props.setPhase(st.id)}>{st.label} · {st.min}분</button>)}
         </div>
-        <p className={s.hint}>학생의 이전/다음 이동과 별개인 공통 진행 신호예요.</p>
+        <div className={s.row}>
+          {props.phase.startsWith('L5:') && <button onClick={() => props.setPhase('')}>신호 끄기</button>}
+          <p className={s.hint}>누르면 학생 화면에 &lsquo;그 단계로 가기&rsquo; 안내가 떠요. 학생은 자기 속도로 단계를 오갈 수 있어요.</p>
+        </div>
       </div>
       <div className={s.groups}>
         {[1, 2, 3, 4, 5, 6, 7, 8].map(g => {
@@ -120,6 +123,7 @@ export default function DrivePanel(props: ToolProps) {
   const material = draft ? materialOf(draft) : 0
   const over = material > MATERIAL_LIMIT_M
   const diff = draft && record.first ? diffDesigns(record.first.design, draft) : null
+  const signalled = STEPS.findIndex(x => x.id === props.phase)
 
   if (readOnly) return <Teacher props={props} />
 
@@ -178,7 +182,12 @@ export default function DrivePanel(props: ToolProps) {
           </button>
         ))}
       </nav>
-      {props.phase.startsWith('L5:') && <p className={s.hint}>교사 진행 신호: {STEPS.find(x => x.id === props.phase)?.label ?? props.phase}</p>}
+      {signalled >= 0 && signalled !== step && (
+        <p role="status" className={s.signal}>
+          선생님이 「{STEPS[signalled].label}」 단계를 안내하고 있어요.
+          <button className="primary" onClick={() => setStep(signalled)}>그 단계로 가기</button>
+        </p>
+      )}
       <div className={s.body}>
         {step === 0 && (
           <div className={s.col}>

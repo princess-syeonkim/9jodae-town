@@ -5,7 +5,7 @@ import type { Lesson, Record6 } from '../shared/contract'
 import { emptyRecord } from '../shared/defaults'
 import { runSummary } from '../drive/BridgeSvg'
 import type { Mode } from '../shared/store'
-import { GROUPS, LESSONS, LESSON_IDS, LESSON_PHASES, phaseName, progressOf } from './config'
+import { GROUPS, LESSONS, LESSON_IDS, LESSON_PHASES, parsePhase, phaseName, progressOf } from './config'
 import { useAllGroups, useClassState } from './hooks'
 import Shell from './Shell'
 import StudentApp from './StudentApp'
@@ -44,7 +44,8 @@ export default function TeacherApp({ mode, cls, virtual, onExit }: { mode: Mode;
   const records = useMemo(() => Object.fromEntries(Object.entries(groups).map(([g, e]) => [Number(g), e!.record])) as Partial<Record<number, Record6>>, [groups])
   const selRecord = sel ? records[sel] : undefined
   const helpGroups = Object.keys(st.help)
-  const phaseChoices = [...new Set(st.open.flatMap(n => LESSON_PHASES[n]))]
+  const [phaseLessonRaw, setPhaseLesson] = useState<Lesson | null>(null)
+  const phaseLesson = phaseLessonRaw ?? parsePhase(st.phase)?.lesson ?? st.open[0] ?? null
 
   if (demo !== null) {
     // 시연 모드: 선택 모둠 기록을 깊은 복사해 로컬 임시 상태로만 실험한다. 저장소 쓰기 없음.
@@ -77,13 +78,16 @@ export default function TeacherApp({ mode, cls, virtual, onExit }: { mode: Mode;
           </div>
           <label>목표<input type="text" value={st.goal} onChange={e => klass.update(c => ({ ...c, goal: e.target.value }))} placeholder="오늘의 목표" /></label>
           <label>발문<input type="text" value={st.question} onChange={e => klass.update(c => ({ ...c, question: e.target.value }))} placeholder="모두에게 던질 질문" /></label>
-          <h3>공통 실험 시작 신호</h3>
+          <h3>수업 진행 신호</h3>
+          <div className={s.row} role="group" aria-label="신호를 보낼 차시">
+            {st.open.length === 0 && <span className={s.hint}>차시를 열면 진행 신호를 보낼 수 있어요.</span>}
+            {st.open.map(n => <button key={n} className={phaseLesson === n ? 'primary' : ''} aria-pressed={phaseLesson === n} onClick={() => setPhaseLesson(n)}>{n}차시</button>)}
+          </div>
           <div className={s.row}>
-            {phaseChoices.length === 0 && <span className={s.hint}>열린 차시에 진행 신호가 없어요.</span>}
-            {phaseChoices.map(p => <button key={p} className={st.phase === p ? 'primary' : ''} aria-pressed={st.phase === p} onClick={() => klass.update(c => ({ ...c, phase: p }))}>{phaseName(p)}</button>)}
+            {phaseLesson && st.open.includes(phaseLesson) && LESSON_PHASES[phaseLesson].map(p => <button key={p} className={st.phase === p ? 'primary' : ''} aria-pressed={st.phase === p} onClick={() => klass.update(c => ({ ...c, phase: p }))}>{phaseName(p).replace(/^\d차시 /, '')}</button>)}
             {st.phase && <button onClick={() => klass.update(c => ({ ...c, phase: '' }))}>신호 끄기</button>}
           </div>
-          <p className={s.hint}>학생의 이전/다음 이동은 따로 움직이고, 이 신호만 모두에게 동기화돼요.</p>
+          <p className={s.hint}>{st.phase ? `지금 신호: ${phaseName(st.phase)} · ` : ''}학생은 신호를 확인하고 스스로 그 단계로 이동해요. 학생의 이전/다음 이동은 따로 움직여요.</p>
         </section>
 
         <section className={s.main} aria-label="모둠 현황">

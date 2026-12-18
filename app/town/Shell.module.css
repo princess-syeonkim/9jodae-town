@@ -8,6 +8,7 @@
 .vol { display: flex; align-items: center; gap: 6px; font-size: 0.85em; }
 .vol input { width: 80px; }
 .alert { background: #fbe3dd; color: var(--brick); padding: 6px 12px; font-weight: 700; }
+.signal { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 12px; background: #fff3d6; border-bottom: var(--border); font-weight: 700; }
 .center { position: relative; min-height: 0; min-width: 0; padding: 10px 12px; overflow: hidden; }
 .drawer { position: absolute; top: 8px; right: 12px; z-index: 20; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 .check { display: flex; gap: 8px; align-items: center; min-height: var(--tap); }

@@ -20,6 +20,11 @@ export type ShellProps = {
   children: ReactNode
 }
 
+/** 교사 진행 신호 등 화면 위쪽 한 줄 안내. */
+export function SignalBar({ children }: { children: ReactNode }) {
+  return <div className={s.signal} role="status">{children}</div>
+}
+
 const saveText = (v: SaveState) =>
   v.kind === 'saved' ? `저장됨 ${v.at ? new Date(v.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : ''}`
     : v.kind === 'conflict' ? '저장 충돌' : v.kind === 'failed' ? '저장 실패' : v.kind === 'noStorage' ? '저장 불가' : '로컬 예시 저장'
