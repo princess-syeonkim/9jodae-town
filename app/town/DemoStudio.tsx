@@ -25,11 +25,10 @@ export default function DemoStudio({ role }: { role?: 'student' | 'teacher' } = 
   }
   const student = <StudentApp key={`s${gen}`} mode="free" cls={DEMO_CLASS} group={group} />
   const teacher = <TeacherApp key={`t${gen}`} mode="free" cls={DEMO_CLASS} virtual />
-  if (role === 'student') return <div className={s.full}>{student}</div>
-  if (role === 'teacher') return <div className={s.full}>{teacher}</div>
+  // 보기 전환(학생만·교사만) 때 두 화면을 다시 만들지 않고 숨기기만 해서, 보던 차시·단계가 그대로 남게 한다.
   return (
-    <div className={s.split}>
-      <div style={{ display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', minHeight: 0 }}>
+    <div className={role ? `${s.split} ${s.solo}` : s.split}>
+      <div style={{ display: role === 'teacher' ? 'none' : 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', minHeight: 0 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 4 }}>
           <label>학생 모둠{' '}
             <select value={group} onChange={e => setGroup(Number(e.target.value))}>
@@ -40,7 +39,7 @@ export default function DemoStudio({ role }: { role?: 'student' | 'teacher' } = 
         </div>
         <div style={{ minHeight: 0, position: 'relative' }}><div style={{ position: 'absolute', inset: 0 }}>{student}</div></div>
       </div>
-      <div>{teacher}</div>
+      <div style={role === 'student' ? { display: 'none' } : undefined}>{teacher}</div>
     </div>
   )
 }

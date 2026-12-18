@@ -10,4 +10,5 @@
 .guidedBody { min-height: 0; position: relative; }
 .guidedBody > div { position: absolute; inset: 0; height: auto; }
 .split { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.solo { grid-template-columns: 1fr; }
 .split > div { min-width: 0; min-height: 0; border: var(--border); }
