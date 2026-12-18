@@ -10,7 +10,7 @@ import { runSummary } from '../drive/BridgeSvg'
 import { assessStatus, evidenceOf } from '../lessons/model'
 import { RESIDENT_INFO } from '../rescue/content'
 import { LEVEL_INFO } from '../rescue/scaffold'
-import { getSignalItems } from '../rescue/signals'
+import { getSignalItems, getSignals } from '../rescue/signals'
 import { GROUPS, LESSONS, LESSON_IDS, LESSON_PHASES, linkTexts, parsePhase, phaseName, progressOf } from './config'
 import { useAllGroups, useAssessBook, useClassState } from './hooks'
 import Shell from './Shell'
@@ -220,7 +220,7 @@ export default function TeacherApp({ mode, cls, virtual, onExit }: { mode: Mode;
                   <button key={g} className={s.cell} aria-pressed={sel === g} data-help={st.help[String(g)] ? '1' : '0'} onClick={() => setSel(g)}>
                     <strong>{g}모둠</strong>
                     <span>{gr ? `${p.done}/6 · 다리 ${p.bridges}/2` : '기록 없음'}</span>
-                    {signals[g].length > 0 && <span className={s.signal}>개입 신호 {signals[g].length}</span>}
+                    {signals[g].length > 0 && <span className={s.signal} title={gr ? getSignals(gr).join('\n') : undefined}>개입 신호 {signals[g].length}</span>}
                     {st.help[String(g)] && <span className={s.help}>도움 요청</span>}
                   </button>
                 )
