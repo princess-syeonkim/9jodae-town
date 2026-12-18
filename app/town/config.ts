@@ -59,6 +59,12 @@ export function linkTexts(r: Record6): string[] {
   return out
 }
 
+/** 판단·인터뷰 기록 추가: 직전 항목과 같으면(재전송·두 번 누름) 원래 배열을 그대로 돌려준다. */
+export function appendOnce<T>(list: T[], item: T): T[] {
+  const last = list[list.length - 1]
+  return last !== undefined && JSON.stringify(last) === JSON.stringify(item) ? list : [...list, item]
+}
+
 /** 교사 진행 신호 "L{n}:{stepId}": 실제 수업 단계 id(lessons/data, drive/logic)에서 만든다. */
 const stepPhases = (n: Exclude<Lesson, 5>) => LESSON_DEFS[n].steps.map(st => `L${n}:${st.id}`)
 export const LESSON_PHASES: Record<Lesson, string[]> = {

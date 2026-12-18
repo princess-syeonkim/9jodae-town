@@ -6,7 +6,7 @@ import { run } from '../shared/engine'
 import { VEHICLE_LABEL } from '../shared/config'
 import type { Mode } from '../shared/store'
 import BridgeSvg, { runSummary } from '../drive/BridgeSvg'
-import { LESSONS, LESSON_IDS, linkTexts, parsePhase, phaseName, progressOf } from './config'
+import { LESSONS, LESSON_IDS, appendOnce, linkTexts, parsePhase, phaseName, progressOf } from './config'
 import { useClassState, useGroupEntry } from './hooks'
 import Shell, { SignalBar } from './Shell'
 import { RescueSlot, ToolSlot } from './slots'
@@ -45,14 +45,14 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
   // 저장소의 최신 기록에 이어 붙인다(연속 호출 유실 방지). 직전 항목과 같으면 중복으로 보고 건너뛴다.
   const addDecision = useCallback((d: Decision) => {
     update(e => {
-      const last = e.record.decisions[e.record.decisions.length - 1]
-      return last && JSON.stringify(last) === JSON.stringify(d) ? e : { ...e, record: { ...e.record, decisions: [...e.record.decisions, d] } }
+      const decisions = appendOnce(e.record.decisions, d)
+      return decisions === e.record.decisions ? e : { ...e, record: { ...e.record, decisions } }
     })
   }, [update])
   const addInterview = useCallback((v: Interview) => {
     update(e => {
-      const last = e.record.interviews[e.record.interviews.length - 1]
-      return last && JSON.stringify(last) === JSON.stringify(v) ? e : { ...e, record: { ...e.record, interviews: [...e.record.interviews, v] } }
+      const interviews = appendOnce(e.record.interviews, v)
+      return interviews === e.record.interviews ? e : { ...e, record: { ...e.record, interviews } }
     })
   }, [update])
 
