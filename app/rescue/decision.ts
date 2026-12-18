@@ -1,4 +1,4 @@
-import type { Decision, Lesson } from './contract.temp.ts'
+import type { Decision, Lesson } from '../shared/contract.ts'
 
 export type DecisionDraft = Partial<Decision> & { lesson: Lesson }
 

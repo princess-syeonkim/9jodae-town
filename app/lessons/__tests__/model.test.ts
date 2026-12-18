@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Design, Run } from '../../shared/contract'
+import type { Design, Run } from '../../shared/contract.ts'
 import {
   addEdge, addMark, baseDesign, commit, composeFields, composeGoals, draftProposal, emptyRecord, extraMembers, goalsFrom,
   goalsWithoutEvidence, initHistory, labPatch, labRunStale, lessonMissing, missingEvidence, notePatch, parseDesign, parseFields,
   pickIdea, redo, removeEdge, runSafely, sameDesign, serializeDesign, startDesign, toggleTie, undo, updateMark,
-} from '../model'
+} from '../model.ts'
 
 const run = (d: Design): Run => ({
   id: 'r1', model: 'test', vehicle: 'bus', design: d, material: 1, peak: 0.2, location: 6, outcome: 'compare',

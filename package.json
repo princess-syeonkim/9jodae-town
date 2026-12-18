@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "npm run test:shared && npm run test:modules",
+    "test:shared": "vitest run",
+    "test:modules": "node --test app/lessons/__tests__/model.test.ts app/rescue/tests/rescue.test.ts"
   },
   "dependencies": {
     "next": "^15.1.0",

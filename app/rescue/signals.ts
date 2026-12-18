@@ -1,4 +1,4 @@
-import type { Design, Record6, Run } from './contract.temp.ts'
+import type { Design, Record6, Run } from '../shared/contract.ts'
 
 export type SignalItem = { id: string; fact: string; question: string }
 

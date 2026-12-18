@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AidProps, Decision } from './contract.temp.ts'
+import type { AidProps, Decision } from '../shared/contract.ts'
 import type { RescueResponse, TeacherSettings } from './engine.ts'
 import { coachLocked, decideQuestionType, pickQuote, questionCard, REACTION_CHOICES, REACTION_TO_CHOICE, runsOf } from './questions.ts'
 import { finalizeDecision, onceDecision } from './decision.ts'

@@ -1,4 +1,4 @@
-import type { Lesson, Record6, Resident } from './contract.temp.ts'
+import type { Lesson, Record6, Resident } from '../shared/contract.ts'
 import { sanitize } from './sanitize.ts'
 import { getSignalItems } from './signals.ts'
 import {

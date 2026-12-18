@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { Decision, Record6, Run } from '../contract.temp.ts'
+import type { Decision, Record6, Run } from '../../shared/contract.ts'
 import { createRescueService, emptyRecord, type RescueResponse } from '../engine.ts'
 import { getSignals, getSignalItems } from '../signals.ts'
 import { pickQuote, questionCard, decideQuestionType, mustQuote } from '../questions.ts'

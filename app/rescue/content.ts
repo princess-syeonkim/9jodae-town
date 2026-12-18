@@ -1,4 +1,4 @@
-import type { Resident } from './contract.temp.ts'
+import type { Resident } from '../shared/contract.ts'
 
 export const RESIDENT_LABEL = 'AI가 연기하는 가상 주민'
 export const RESIDENTS: Resident[] = ['parent', 'merchant', 'elder', 'river']

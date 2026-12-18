@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import RescuePanel from '../RescuePanel.tsx'
 import { emptyRecord } from '../engine.ts'
-import type { AidProps, Decision, Interview, Record6, Run } from '../contract.temp.ts'
+import type { AidProps, Decision, Interview, Record6, Run } from '../../shared/contract.ts'
 
 const run = (id: string): Run => ({
   id, model: 'check', vehicle: 'bus', design: { nodes: [], edges: [], ties: [] }, material: 0,

@@ -1,4 +1,4 @@
-import type { Lesson, Record6, Run } from './contract.temp.ts'
+import type { Lesson, Record6, Run } from '../shared/contract.ts'
 import { getSignalItems } from './signals.ts'
 
 export type QuestionType =
