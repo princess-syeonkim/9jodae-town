@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import RescuePanel from '../RescuePanel.tsx'
-import { emptyRecord } from '../engine.ts'
+import { emptyRecord } from '../../shared/defaults'
 import type { AidProps, Decision, Interview, Record6, Run } from '../../shared/contract.ts'
 
 const run = (id: string): Run => ({

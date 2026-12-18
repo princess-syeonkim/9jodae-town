@@ -35,6 +35,8 @@ export type Decision = {
   reason: string
   change: string
   source: 'live' | 'card'
+  /** 학습 지원 단계: 1 비교 단서 · 2 짧은 질문 · 3 스스로 판단 (이전 기록에는 없음) */
+  level?: 1 | 2 | 3
 }
 export type Interview = { resident: Resident; ask: string; answer: string; source: 'live' | 'card' }
 export type Record6 = {
@@ -89,6 +91,8 @@ export type AidProps = {
   student: string
   onDecision: (d: Decision) => void
   onInterview: (v: Interview) => void
+  /** inline: 수업 화면의 지정 영역 안에 펼쳐 표시 · dock: 화면 구석 접이식(기본) */
+  placement?: 'dock' | 'inline'
 }
 /** 교사 평가(공통 평가 요소별 상·중·하). 교사 화면에서만 기록한다. */
 export type Level = '상' | '중' | '하'

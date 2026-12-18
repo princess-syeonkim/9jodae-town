@@ -40,7 +40,9 @@
   background: var(--paper);
   border-bottom: 1px solid var(--line);
   min-width: 0;
+  flex-wrap: wrap;
 }
+.top .btn { white-space: nowrap; }
 .place { font-weight: 800; font-size: clamp(16px, 0.6vw + 12px, 21px); white-space: nowrap; }
 .subject { color: rgba(32, 60, 80, 0.72); font-size: 0.88em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spacer { flex: 1; }

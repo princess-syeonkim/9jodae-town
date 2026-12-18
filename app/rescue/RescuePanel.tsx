@@ -1,20 +1,33 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { AidProps, Decision } from '../shared/contract.ts'
-import type { RescueResponse, TeacherSettings } from './engine.ts'
-import { coachLocked, decideQuestionType, pickQuote, questionCard, REACTION_CHOICES, REACTION_TO_CHOICE, runsOf } from './questions.ts'
+import { ASSETS, type HelperMood } from '../shared/assets.ts'
+import type { RescueRequest, RescueResponse, TeacherSettings } from './engine.ts'
+import { coachLocked, REACTION_CHOICES, REACTION_TO_CHOICE, requestsAnswer } from './questions.ts'
 import { finalizeDecision, onceDecision } from './decision.ts'
 import { createRequestGate } from './gate.ts'
-import { RESIDENT_INFO, RESIDENT_LABEL, ROLE_CARDS_LESSON6 } from './content.ts'
+import { CARD_TEXT, RESIDENT_INFO, RESIDENT_LABEL, residentCard, ROLE_CARDS_LESSON6 } from './content.ts'
+import { callRescue } from './client.ts'
+import { cueLines, LEVEL_INFO, supportLevel, type SupportLevel } from './scaffold.ts'
 import s from './RescuePanel.module.css'
 
-// 한 화면에 토끼는 하나만 그린다.
-const owners = new Set<symbol>()
+// 한 화면에 구조대 캐릭터는 하나만: 가장 최근에 열린 패널이 캐릭터를 맡는다(가상 주민 패널은 제외).
+const stack: symbol[] = []
+const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((f) => f())
+const subscribe = (f: () => void) => {
+  listeners.add(f)
+  return () => {
+    listeners.delete(f)
+  }
+}
+const topOwner = () => stack[stack.length - 1] ?? null
 
-function Bunny({ small }: { small?: boolean }) {
+function Bunny({ size }: { size: number }) {
   return (
-    <svg viewBox="0 0 64 64" width={small ? 36 : 52} height={small ? 36 : 52} aria-hidden="true">
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
       <ellipse cx="22" cy="14" rx="6" ry="14" fill="#FFF8E9" stroke="#8a6a3b" strokeWidth="2" />
       <ellipse cx="42" cy="14" rx="6" ry="14" fill="#FFF8E9" stroke="#8a6a3b" strokeWidth="2" />
       <circle cx="32" cy="40" r="20" fill="#FFF8E9" stroke="#8a6a3b" strokeWidth="2" />
@@ -25,83 +38,78 @@ function Bunny({ small }: { small?: boolean }) {
   )
 }
 
-type View = { res: RescueResponse | null; loading: boolean; error: string }
-const empty: View = { res: null, loading: false, error: '' }
+function Avatar({ src, size, fallback }: { src: string; size: number; fallback: ReactNode }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  return (
+    <span className={s.avatar} style={{ width: size, height: size }} aria-hidden="true">
+      {failed ? fallback : <Image src={src} alt="" width={size} height={size} onError={() => setFailed(true)} />}
+    </span>
+  )
+}
+
+type View = { res: RescueResponse | null; loading: boolean }
+const empty: View = { res: null, loading: false }
+const blank = { evidence: '', reason: '', change: '' }
 
 export default function RescuePanel(props: AidProps) {
   const { kind, resident, lesson, group, record, student, onDecision, onInterview } = props
-  const id = useRef(Symbol('rescue'))
-  const [primary, setPrimary] = useState(false)
+  const inline = props.placement === 'inline'
+  const [me] = useState(() => Symbol('rescue'))
+  const owner = useSyncExternalStore(subscribe, topOwner, () => null)
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<View>(empty)
   const [ask, setAsk] = useState('')
-  const [reaction, setReaction] = useState<'accept' | 'hold' | 'reject' | null>(null)
-  const [form, setForm] = useState({ evidence: '', reason: '', change: '' })
+  const [asked, setAsked] = useState('')
+  const [level, setLevel] = useState<SupportLevel | null>(null)
+  const [reaction, setReaction] = useState<Decision['choice'] | null>(null)
+  const [form, setForm] = useState(blank)
   const [formError, setFormError] = useState('')
   const [saved, setSaved] = useState(false)
   const [step, setStep] = useState(0)
-  const [settings, setSettings] = useState<Partial<TeacherSettings>>({ difficulty: 'standard', extra: [] })
+  const [settings, setSettings] = useState<TeacherSettings>({ difficulty: 'standard', extra: [] })
   const [extraText, setExtraText] = useState('')
   const gate = useRef(createRequestGate())
   const emit = useRef<ReturnType<typeof onceDecision> | null>(null)
 
   useEffect(() => {
-    const me = id.current
-    if (owners.size === 0) {
-      owners.add(me)
-      setPrimary(true)
-    }
+    if (kind === 'resident') return
+    stack.push(me)
+    notify()
     return () => {
-      owners.delete(me)
-      setPrimary(false)
+      const i = stack.lastIndexOf(me)
+      if (i >= 0) stack.splice(i, 1)
+      notify()
     }
-  }, [])
+  }, [kind, me])
 
-  // 역할·모둠·차시가 바뀌면 이전 응답을 취소하고 화면 상태를 격리한다.
+  // 역할·모둠·차시·주민이 바뀌면 이전 요청을 취소하고 화면 상태를 격리한다.
   const scope = `${kind}:${group}:${lesson}:${resident ?? ''}`
   useEffect(() => {
     gate.current.cancel()
     setView(empty)
+    setLevel(null)
     setReaction(null)
-    setForm({ evidence: '', reason: '', change: '' })
+    setForm(blank)
     setFormError('')
     setSaved(false)
     setAsk('')
+    setAsked('')
     setStep(0)
     emit.current = null
   }, [scope])
 
   const call = useCallback(
-    async (extra: Record<string, unknown>) => {
+    async (extra: Partial<RescueRequest>) => {
       const token = gate.current.begin(scope)
-      setView((v) => ({ ...v, loading: true, error: '' }))
+      setView((v) => ({ ...v, loading: true }))
+      const req: RescueRequest = { kind, lesson, group, student, record, resident, ...extra }
       try {
-        const r = await fetch('/api/rescue', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ kind, lesson, group, student, record, resident, ...extra }),
-          signal: token.signal,
-        })
-        const j = (await r.json()) as RescueResponse | { ok: false }
+        const res = await callRescue(req, token.signal)
         if (!gate.current.isCurrent(token)) return null
-        if (!j.ok) throw new Error('bad')
-        setView({ res: j, loading: false, error: '' })
-        return j
+        setView({ res, loading: false })
+        return res
       } catch {
-        if (!gate.current.isCurrent(token)) return null
-        // 서버에 닿지 못해도 같은 유형의 카드로 이어 간다.
-        if (kind === 'coach') {
-          const ask2 = typeof extra.ask === 'string' ? extra.ask : ''
-          const type = decideQuestionType({ lesson, record, student, ask: ask2 })
-          const quote = pickQuote(student)
-          const local: RescueResponse = {
-            ok: true, kind: 'coach', source: 'card', type, quote, locked: false, options: [],
-            text: questionCard(type, quote, runsOf(record).length >= 2), fallbackReason: 'not-configured',
-          }
-          setView({ res: local, loading: false, error: '' })
-          return local
-        }
-        setView({ res: null, loading: false, error: '지금은 연결이 어려워요. 잠시 뒤에 다시 눌러 주세요.' })
         return null
       }
     },
@@ -109,140 +117,253 @@ export default function RescuePanel(props: AidProps) {
   )
 
   const lock = useMemo(() => (kind === 'coach' ? coachLocked(lesson, student) : { locked: false, reason: '' }), [kind, lesson, student])
+  const rec = useMemo(() => supportLevel(record, lesson), [record, lesson])
+  const cues = useMemo(() => (kind === 'coach' && level === 1 ? cueLines(record, lesson) : []), [kind, level, record, lesson])
 
-  const newQuestion = async () => {
+  const res = view.res
+  const question = res && res.kind === 'coach' && !res.locked && res.type !== 'help' ? res.text : ''
+
+  const reset = () => {
     setReaction(null)
     setSaved(false)
-    setForm({ evidence: '', reason: '', change: '' })
+    setFormError('')
+    setForm(blank)
     emit.current = onceDecision(onDecision)
+  }
+
+  const choose = async (lv: SupportLevel) => {
+    reset()
+    setLevel(lv)
+    setAsked('')
+    if (lv === 3) {
+      setView(empty)
+      return
+    }
     await call({})
   }
 
+  const checkMine = async () => {
+    if (!form.evidence.trim() || !form.reason.trim()) {
+      setFormError('근거가 있던 위치와 이유를 먼저 적어 주세요.')
+      return
+    }
+    setFormError('')
+    await call({ student: `${student}\n${form.evidence}\n${form.reason}` })
+  }
+
+  const askFree = async () => {
+    const q = ask.trim()
+    if (!q) return
+    reset()
+    setLevel((l) => l ?? rec.level)
+    setAsked(q)
+    if (await call({ ask: q })) setAsk('')
+  }
+
   const saveDecision = () => {
-    const res = view.res
     if (!res || !reaction) return
-    const d = finalizeDecision({
-      lesson, student, question: res.text, choice: reaction, source: res.source, ...form,
-    } as Partial<Decision> & { lesson: typeof lesson })
+    const d = finalizeDecision({ lesson, student, question: res.text, choice: reaction, source: res.source, ...form })
     if (!d.ok) {
       setFormError(d.missing.includes('evidence') ? '근거가 있던 위치를 한 줄로 적어 주세요.' : '그렇게 생각한 이유를 한 줄로 적어 주세요.')
       return
     }
     setFormError('')
-    if (emit.current?.(d.decision)) setSaved(true)
+    if (emit.current?.({ ...d.decision, level: level ?? rec.level })) setSaved(true)
   }
 
-  if (!primary) return null
+  const askResident = async () => {
+    const q = ask.trim()
+    if (!q || !resident) return
+    const r = await call({ ask: q })
+    if (r) {
+      onInterview({ resident, ask: q, answer: r.text, source: r.source })
+      setAsk('')
+    }
+  }
 
-  const res = view.res
-  const heading = { coach: '구조대 토끼', resident: '가상 주민', teacher: '교사용 도우미', tour: '마을 안내' }[kind]
+  const isOwner = kind === 'resident' || owner === me
+  if (!inline && !isOwner) return null
+
+  const mood: HelperMood = view.loading
+    ? 'think'
+    : saved
+      ? 'end'
+      : res?.fallbackReason === 'http'
+        ? 'retry'
+        : question && level === 1
+          ? 'compare'
+          : question
+            ? 'clue'
+            : 'idle'
+  const heading =
+    kind === 'resident' && resident
+      ? `${RESIDENT_INFO[resident].name}`
+      : { coach: '구조대 토끼', resident: '가상 주민', teacher: '교사용 도우미', tour: '체험판 안내' }[kind]
+  const avatar =
+    kind === 'resident' ? (
+      resident ? <Avatar src={ASSETS.resident[resident]} size={inline ? 52 : 40} fallback={<span className={s.initial}>{RESIDENT_INFO[resident].name[0]}</span>} /> : null
+    ) : isOwner ? (
+      <Avatar src={ASSETS.helper[mood]} size={inline ? 52 : 40} fallback={<Bunny size={inline ? 44 : 36} />} />
+    ) : null
+
+  const tag = res && <span className={s.tag}>{res.source === 'live' ? 'AI 연결' : '질문 카드'}</span>
+
+  const coachSay =
+    question ||
+    (res?.type === 'help' ? res.text : '') ||
+    (res?.locked ? `🔒 ${res.lockReason ?? lock.reason}` : '') ||
+    (lock.locked ? `🔒 ${lock.reason}` : '') ||
+    (level === 3 ? '네 판단과 근거를 먼저 적어 줘. 그다음 확인 질문 하나만 할게.' : '네 글을 읽고 질문 하나만 할게. 도움 받는 방법을 골라 줘.')
+
+  const coach = (
+    <>
+      <p className={s.say} aria-live="polite">{coachSay}</p>
+      {question && asked && requestsAnswer(asked) && <p className={s.note}>정답 대신 함께 찾아볼 질문을 건넸어요. 판단은 네가 해요.</p>}
+      {res?.fallbackReason === 'http' && <p className={s.note}>연결이 어려워 질문 카드로 이어 가요.</p>}
+      {!lock.locked && (
+        <>
+          <div className={s.levels} role="group" aria-label="도움 받는 방법">
+            {([1, 2, 3] as const).map((lv) => (
+              <button key={lv} type="button" className={s.level} aria-pressed={level === lv} disabled={view.loading} onClick={() => choose(lv)}>
+                <b>{LEVEL_INFO[lv].choice}</b>
+                <small>
+                  {LEVEL_INFO[lv].label}
+                  {rec.level === lv && <em className={s.badge}>추천</em>}
+                </small>
+              </button>
+            ))}
+          </div>
+          {level === null && <p className={s.note}>{rec.reason}</p>}
+        </>
+      )}
+      {cues.length > 0 && (
+        <div className={s.cue}>
+          <strong>우리 기록에서 다시 볼 곳</strong>
+          <ul>
+            {cues.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {level === 3 && !question && !lock.locked && (
+        <div className={s.form}>
+          <label>근거가 있던 위치<input value={form.evidence} onChange={(e) => setForm({ ...form, evidence: e.target.value })} placeholder="예: 그래프의 가운데 구간" /></label>
+          <label>그렇게 판단한 이유<input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+          {formError && <p className={s.note} role="alert">{formError}</p>}
+          <button type="button" className={s.btn} disabled={view.loading} onClick={checkMine}>확인 질문 받기</button>
+        </div>
+      )}
+      {question && !saved && !lock.locked && (
+        <div className={s.row} role="group" aria-label="질문에 대한 내 생각">
+          {REACTION_CHOICES.map((c) => (
+            <button key={c} type="button" className={s.btn} aria-pressed={reaction === REACTION_TO_CHOICE[c]} onClick={() => setReaction(REACTION_TO_CHOICE[c])}>{c}</button>
+          ))}
+        </div>
+      )}
+      {question && reaction && !saved && !lock.locked && (
+        <div className={s.form}>
+          <label>근거가 있던 위치<input value={form.evidence} onChange={(e) => setForm({ ...form, evidence: e.target.value })} /></label>
+          <label>그렇게 생각한 이유<input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+          <label>생각이 바뀐 점 (선택)<input value={form.change} onChange={(e) => setForm({ ...form, change: e.target.value })} /></label>
+          {formError && <p className={s.note} role="alert">{formError}</p>}
+          <button type="button" className={s.btn} onClick={saveDecision}>기록하기</button>
+        </div>
+      )}
+      {saved && <p className={s.note}>생각과 이유를 기록했어요. 필요하면 다른 방법으로 다시 물어봐도 돼요.</p>}
+      <div className={s.row}>
+        <input aria-label="자유 질문" placeholder="궁금한 것을 물어봐요" value={ask} maxLength={120} onChange={(e) => setAsk(e.target.value)} />
+        <button type="button" className={s.btn} disabled={!ask.trim() || view.loading} onClick={askFree}>물어보기</button>
+        <button type="button" className={s.btn} disabled={view.loading} onClick={() => call({ mode: 'help' })}>화면 도움</button>
+      </div>
+    </>
+  )
+
+  const residentBody =
+    lesson === 6 ? (
+      <>
+        <p className={s.say}>{CARD_TEXT.roleCards}</p>
+        <p className={s.tag}>{CARD_TEXT.roleCardsLabel}</p>
+        <ul className={s.cards}>
+          {ROLE_CARDS_LESSON6.map((c) => <li key={c.resident}><strong>{c.title}</strong> {c.text}</li>)}
+        </ul>
+      </>
+    ) : lesson !== 2 || !resident ? (
+      <p className={s.say}>{CARD_TEXT.residentClosed}</p>
+    ) : (
+      <>
+        <p className={s.tag}>{RESIDENT_LABEL}</p>
+        <p className={s.say} aria-live="polite">{res?.text ?? residentCard(resident, '')}</p>
+        <div className={s.row}>
+          <input aria-label="주민에게 질문" placeholder="언제·어디서·얼마나를 넣어 물어봐요" value={ask} maxLength={120} onChange={(e) => setAsk(e.target.value)} />
+          <button type="button" className={s.btn} disabled={!ask.trim() || view.loading} onClick={askResident}>질문하기</button>
+        </div>
+      </>
+    )
+
+  const teacherBody = (
+    <>
+      <p className={s.say} aria-live="polite">{res?.text ? `추천 발문: ${res.text}` : '현재 모둠 기록을 보고 발문 하나를 추천해요.'}</p>
+      {res?.evidence?.map((e) => <p key={e} className={s.note}>근거: {e}</p>)}
+      <div className={s.form}>
+        <label>발문 난이도
+          <select value={settings.difficulty} onChange={(e) => setSettings({ ...settings, difficulty: e.target.value as TeacherSettings['difficulty'] })}>
+            <option value="basic">기본</option><option value="standard">표준</option><option value="deep">심화</option>
+          </select>
+        </label>
+        <label>추가 기준 (선택)<input value={extraText} maxLength={40} onChange={(e) => setExtraText(e.target.value)} /></label>
+        <p className={s.note}>{res?.settings?.scope === 'teacher' ? '교사 설정' : '로컬 시연 설정'} · 안전 규칙은 해제할 수 없어요.</p>
+        <button type="button" className={s.btn} disabled={view.loading} onClick={() => call({ teacher: { difficulty: settings.difficulty, extra: extraText.trim() ? [extraText.trim()] : [] } })}>발문 추천받기</button>
+      </div>
+    </>
+  )
+
+  const tourBody = (
+    <>
+      <p className={s.say} aria-live="polite">{res?.text ?? '처음이시군요. 수업 목적부터 한 가지씩 안내할게요.'}</p>
+      {res?.suggestion && <p className={s.note}>{res.suggestion.text}</p>}
+      <div className={s.row}>
+        <button type="button" className={s.btn} disabled={view.loading} onClick={async () => { const r = await call({ tourStep: step }); if (r) setStep(Math.min(step + 1, (r.stepCount ?? 1) - 1)) }}>안내 보기</button>
+        <input aria-label="궁금한 점" value={ask} maxLength={80} onChange={(e) => setAsk(e.target.value)} />
+        <button type="button" className={s.btn} disabled={!ask.trim() || view.loading} onClick={() => call({ ask: ask.trim() })}>물어보기</button>
+      </div>
+    </>
+  )
+
+  const body = (
+    <div className={s.body}>
+      {kind === 'coach' ? coach : kind === 'resident' ? residentBody : kind === 'teacher' ? teacherBody : tourBody}
+      {view.loading && <p className={s.note}>생각하는 중…</p>}
+    </div>
+  )
+
+  if (inline) {
+    return (
+      <section className={s.inline} aria-label={heading}>
+        <header className={s.top}>
+          {avatar}
+          <strong>{heading}</strong>
+          {tag}
+        </header>
+        {body}
+      </section>
+    )
+  }
 
   return (
     <aside className={s.dock} aria-label={heading}>
       {open && (
-        <section className={s.bubble} role="dialog" aria-modal="false" aria-live="polite">
+        <section className={s.bubble} role="dialog" aria-modal="false">
           <header className={s.head}>
             <strong>{heading}</strong>
-            {res && <span className={s.tag}>{res.source === 'live' ? 'AI 연결' : '카드 질문'}</span>}
+            {tag}
             <button type="button" className={s.btn} onClick={() => setOpen(false)} aria-label="접기">접기</button>
           </header>
-          <div className={s.body}>
-            {kind === 'coach' && (
-              <>
-                {lock.locked ? (
-                  <p>🔒 {lock.reason}</p>
-                ) : res?.text ? (
-                  <p>{res.text}</p>
-                ) : (
-                  <p>네 글을 읽어 보고 질문 하나만 할게.</p>
-                )}
-                {res?.fallbackReason && <p className={s.note}>카드 질문으로 이어 가고 있어요.</p>}
-                <div className={s.row}>
-                  <button type="button" className={s.btn} disabled={lock.locked || view.loading} onClick={newQuestion}>같이 찾아줘</button>
-                  <button type="button" className={s.btn} disabled={view.loading} onClick={() => call({ mode: 'help' })}>화면 도움</button>
-                  <button type="button" className={s.btn} onClick={() => setOpen(false)}>내가 해볼게</button>
-                </div>
-                {res?.text && !lock.locked && !res.locked && (
-                  <div className={s.row} role="group" aria-label="내 생각">
-                    {REACTION_CHOICES.map((c) => (
-                      <button key={c} type="button" className={s.btn} aria-pressed={reaction === REACTION_TO_CHOICE[c]} onClick={() => setReaction(REACTION_TO_CHOICE[c])}>{c}</button>
-                    ))}
-                  </div>
-                )}
-                {reaction && !saved && (
-                  <div className={s.form}>
-                    <label>근거가 있던 위치<input value={form.evidence} onChange={(e) => setForm({ ...form, evidence: e.target.value })} /></label>
-                    <label>그렇게 생각한 이유<input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
-                    <label>생각이 바뀐 점 (선택)<input value={form.change} onChange={(e) => setForm({ ...form, change: e.target.value })} /></label>
-                    {formError && <p className={s.note} role="alert">{formError}</p>}
-                    <button type="button" className={s.btn} onClick={saveDecision}>기록하기</button>
-                  </div>
-                )}
-                {saved && <p className={s.note}>생각과 이유를 기록했어요.</p>}
-              </>
-            )}
-            {kind === 'resident' &&
-              (lesson === 6 ? (
-                <ul className={s.cards}>
-                  <li><em>가상 주민 역할 카드</em></li>
-                  {ROLE_CARDS_LESSON6.map((c) => <li key={c.resident}><strong>{c.title}</strong> {c.text}</li>)}
-                </ul>
-              ) : lesson !== 2 || !resident ? (
-                <p>주민 인터뷰는 2차시에서 열려요.</p>
-              ) : (
-                <>
-                  <p className={s.tag}>{RESIDENT_LABEL}: {RESIDENT_INFO[resident].name}</p>
-                  {res?.text && <p>{res.text}</p>}
-                  <div className={s.row}>
-                    <input aria-label="주민에게 질문" value={ask} maxLength={120} onChange={(e) => setAsk(e.target.value)} />
-                    <button type="button" className={s.btn} disabled={!ask.trim() || view.loading} onClick={async () => {
-                      const q = ask.trim()
-                      const r = await call({ ask: q })
-                      if (r) { onInterview({ resident, ask: q, answer: r.text, source: r.source }); setAsk('') }
-                    }}>질문하기</button>
-                  </div>
-                </>
-              ))}
-            {kind === 'teacher' && (
-              <>
-                {res?.text ? <p>추천 발문: {res.text}</p> : <p>현재 모둠 기록을 보고 발문 하나를 추천해요.</p>}
-                {res?.evidence?.map((e) => <p key={e} className={s.note}>근거: {e}</p>)}
-                <div className={s.form}>
-                  <label>발문 난이도
-                    <select value={settings.difficulty} onChange={(e) => setSettings({ ...settings, difficulty: e.target.value as TeacherSettings['difficulty'] })}>
-                      <option value="basic">기본</option><option value="standard">표준</option><option value="deep">심화</option>
-                    </select>
-                  </label>
-                  <label>추가 기준 (선택)<input value={extraText} maxLength={40} onChange={(e) => setExtraText(e.target.value)} /></label>
-                  <p className={s.note}>{res?.settings?.scope === 'teacher' ? '교사 설정' : '로컬 시연 설정'} · 안전 규칙은 해제할 수 없어요.</p>
-                  <button type="button" className={s.btn} onClick={() => call({ teacher: { difficulty: settings.difficulty, extra: extraText.trim() ? [extraText.trim()] : [] } })}>발문 추천받기</button>
-                </div>
-              </>
-            )}
-            {kind === 'tour' && (
-              <>
-                {res?.text ? <p>{res.text}</p> : <p>처음이시군요. 수업 목적부터 한 가지씩 안내할게요.</p>}
-                {res?.suggestion && <p className={s.note}>{res.suggestion.text}</p>}
-                <div className={s.row}>
-                  <button type="button" className={s.btn} onClick={async () => { const r = await call({ tourStep: step }); if (r) setStep(Math.min(step + 1, (r.stepCount ?? 1) - 1)) }}>안내 보기</button>
-                  <input aria-label="궁금한 점" value={ask} maxLength={80} onChange={(e) => setAsk(e.target.value)} />
-                  <button type="button" className={s.btn} disabled={!ask.trim()} onClick={() => call({ ask: ask.trim() })}>물어보기</button>
-                </div>
-              </>
-            )}
-            {kind !== 'resident' && kind !== 'coach' && view.error && <p role="alert">{view.error}</p>}
-            {view.loading && <p className={s.note}>생각하는 중…</p>}
-            {kind === 'coach' && (
-              <div className={s.row}>
-                <input aria-label="자유 질문" placeholder="궁금한 것을 물어봐요" value={ask} maxLength={120} onChange={(e) => setAsk(e.target.value)} />
-                <button type="button" className={s.btn} disabled={!ask.trim() || view.loading} onClick={async () => { emit.current = onceDecision(onDecision); await call({ ask: ask.trim() }); setAsk('') }}>물어보기</button>
-              </div>
-            )}
-          </div>
+          {body}
         </section>
       )}
       <button type="button" className={s.rabbit} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? `${heading} 접기` : `${heading} 열기`}>
-        <Bunny small />
+        {avatar ?? <Bunny size={36} />}
         <span>{open ? '접기' : '다시 보기'}</span>
       </button>
     </aside>

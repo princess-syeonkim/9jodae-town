@@ -27,7 +27,7 @@ export default function Aid({ p, kind, resident, student, fallback, title }: Pro
       <h3 className={s.cardTitle}>{title}</h3>
       {node ?? (
         <div className={s.stack}>
-          <span className={s.tag}>질문 카드 · 도우미 미연결</span>
+          <span className={s.tag}>질문 카드</span>
           {fallback}
         </div>
       )}

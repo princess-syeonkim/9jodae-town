@@ -31,7 +31,7 @@ type Props = {
 }
 
 export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit, overlay, highlight, onLessonChange, banner, extra, groupsView, toolMode }: Props) {
-  const { entry, record, patch, finish, celebrate, save } = useGroupEntry(mode, cls, group, readOnly)
+  const { entry, record, patch, finish, celebrate, save, update } = useGroupEntry(mode, cls, group, readOnly)
   const klass = useClassState(mode, cls, readOnly)
   const [view, setViewRaw] = useState<Lesson | null>(null)
   const [bridge, setBridge] = useState<null | 'top' | 'bottom'>(null)
@@ -42,11 +42,24 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
 
   const setView = useCallback((n: Lesson | null) => { setViewRaw(n); onLessonChange?.(n) }, [onLessonChange])
 
-  const addDecision = (d: Decision) => patch({ decisions: [...record.decisions, d] })
-  const addInterview = (v: Interview) => patch({ interviews: [...record.interviews, v] })
+  // 저장소의 최신 기록에 이어 붙인다(연속 호출 유실 방지). 직전 항목과 같으면 중복으로 보고 건너뛴다.
+  const addDecision = useCallback((d: Decision) => {
+    update(e => {
+      const last = e.record.decisions[e.record.decisions.length - 1]
+      return last && JSON.stringify(last) === JSON.stringify(d) ? e : { ...e, record: { ...e.record, decisions: [...e.record.decisions, d] } }
+    })
+  }, [update])
+  const addInterview = useCallback((v: Interview) => {
+    update(e => {
+      const last = e.record.interviews[e.record.interviews.length - 1]
+      return last && JSON.stringify(last) === JSON.stringify(v) ? e : { ...e, record: { ...e.record, interviews: [...e.record.interviews, v] } }
+    })
+  }, [update])
 
   const aid: ToolProps['aid'] = p => {
-    const props: AidProps = { kind: p.kind, resident: p.resident, student: p.student, lesson: (view ?? 1) as Lesson, group, record, onDecision: addDecision, onInterview: addInterview }
+    // 체험판 안내(tour)는 체험·시연 모드에서만 연다. 실제 수업에서는 수업 모듈의 '지금 할 일' 카드가 대신한다.
+    if (p.kind === 'tour' && mode === 'class') return null
+    const props: AidProps = { kind: p.kind, resident: p.resident, student: p.student, lesson: (view ?? 1) as Lesson, group, record, onDecision: addDecision, onInterview: addInterview, placement: 'inline' }
     return <RescueSlot {...props} />
   }
 
@@ -56,10 +69,6 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
     aid, run, links: linkTexts, phase,
     setPhase: s => { if (mode !== 'class') setLocalPhase(s) },
   } : null
-
-  const idx = view ? open.indexOf(view) : -1
-  const prevLesson = view ? open[idx - 1] : undefined
-  const nextLesson = view ? open[idx + 1] : undefined
 
   const help = klass.state.followups[String(group)]
   const helpPanel = (
@@ -79,10 +88,12 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
     <Shell
       title={view ? `${view}차시 · ${LESSONS[view - 1].place}` : '다시 잇는 우리 마을'}
       save={save} done={done} bridges={bridges}
-      onHome={view ? () => setView(null) : onExit}
+      // 1·2·3·4·6차시 모듈은 저장을 마친 뒤 나가는 자체 '마을로' 버튼이 있어 겉 버튼을 숨긴다(중복·미저장 이탈 방지).
+      onHome={!view ? onExit : view === 5 ? () => setView(null) : undefined}
       help={helpPanel} extra={extra} banner={banner}
-      prev={view ? { label: prevLesson ? `${prevLesson}차시` : '마을', onClick: () => setView(prevLesson ?? null) } : { label: '이전', disabled: true }}
-      next={view ? { label: nextLesson ? `${nextLesson}차시` : '마을', onClick: () => setView(nextLesson ?? null) } : { label: '다음', disabled: true }}
+      status={view ? `${view}차시 활동 중 · 단계 이동은 화면 안의 버튼으로 · 차시 ${done}/6 · 다리 ${bridges}/2` : undefined}
+      prev={{ label: '이전', disabled: true }}
+      next={{ label: '다음', disabled: true }}
     >
       {toolProps ? <div style={{ height: '100%', minHeight: 0, overflow: 'auto' }}><ToolSlot {...toolProps} /></div> : (
         <Village record={record} open={open} celebrated={entry.celebrated} onCelebrated={readOnly ? undefined : celebrate}

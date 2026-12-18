@@ -16,12 +16,15 @@ import {
 import { validateCoach, validateResident, validateTeacher, type Verdict } from './validator.ts'
 import { ProviderError, type Provider } from './provider.ts'
 import {
+  CARD_TEXT,
   RESIDENT_LABEL,
   RESIDENTS,
   ROLE_CARDS_LESSON6,
   residentCard,
+  TEACHER_CARD,
   TOUR_FAQ,
   TOUR_STEPS,
+  tourSuggestion,
 } from './content.ts'
 
 export type Kind = 'coach' | 'resident' | 'teacher' | 'tour'
@@ -183,7 +186,7 @@ export function createRescueService(deps: Deps = {}) {
     if (req.mode === 'help') {
       return {
         ok: true, kind: 'coach', source: 'card', type: 'help', locked: false,
-        text: '위쪽에 차시와 저장 상태, 아래쪽에 이전·다음 버튼이 있어요. 막히면 언제든 닫아도 돼요.',
+        text: CARD_TEXT.help,
         options: [],
       }
     }
@@ -211,10 +214,10 @@ export function createRescueService(deps: Deps = {}) {
 
   async function resident(req: RescueRequest): Promise<RescueResponse> {
     if (req.lesson === 6) {
-      return { ok: true, kind: 'resident', source: 'card', locked: false, text: '주민 역할 카드를 골라 그 입장에서 읽어 보세요.', options: [], roleCards: ROLE_CARDS_LESSON6, label: '가상 주민 역할 카드' }
+      return { ok: true, kind: 'resident', source: 'card', locked: false, text: CARD_TEXT.roleCards, options: [], roleCards: ROLE_CARDS_LESSON6, label: CARD_TEXT.roleCardsLabel }
     }
     if (req.lesson !== 2 || !req.resident) {
-      return { ok: true, kind: 'resident', source: 'card', locked: false, text: '주민 인터뷰는 2차시에서만 열려요.', options: [], label: RESIDENT_LABEL }
+      return { ok: true, kind: 'resident', source: 'card', locked: false, text: CARD_TEXT.residentClosed, options: [], label: RESIDENT_LABEL }
     }
     const ask = req.ask ?? ''
     const card = ask
@@ -226,12 +229,6 @@ export function createRescueService(deps: Deps = {}) {
     const base = { ok: true as const, kind: 'resident' as const, type: 'resident' as const, locked: false, options: [], label: RESIDENT_LABEL }
     if ('text' in live) return { ...base, source: 'live', text: live.text }
     return { ...base, source: 'card', text: card, fallbackReason: ask ? live.reason : undefined }
-  }
-
-  const TEACHER_CARD: Record<TeacherSettings['difficulty'], string> = {
-    basic: '방향 효과를 보려면 차량·지지·재료 중 실제로 달라진 항목을 짚고, 무엇을 같게 할까?',
-    standard: '두 실험에서 실제로 달라진 항목은 무엇이고, 방향 효과를 보려면 무엇을 같게 둘까?',
-    deep: '결과 차이를 방향 효과로 말하려면 어떤 항목을 같게 두어야 하고 그 이유는 무엇일까?',
   }
 
   async function teacher(req: RescueRequest): Promise<RescueResponse> {
@@ -267,8 +264,8 @@ export function createRescueService(deps: Deps = {}) {
       const hit = TOUR_FAQ.find((f) => f.match.test(ask))
       return {
         ...base,
-        text: hit?.text ?? '화면 탐색, 개념, 수업 운영에 대해 물어봐 주세요.',
-        suggestion: hit?.chapter ? { chapter: hit.chapter, text: `${hit.chapter}차시로 이동하는 것을 제안해요. 직접 눌러 이동해 주세요.` } : undefined,
+        text: hit?.text ?? CARD_TEXT.tourAsk,
+        suggestion: hit?.chapter ? { chapter: hit.chapter, text: tourSuggestion(hit.chapter) } : undefined,
       }
     }
     const i = Math.max(0, Math.min(TOUR_STEPS.length - 1, req.tourStep ?? 0))
