@@ -36,7 +36,7 @@ export function Load({ r }: { r: Record6 }) {
       {miss.length > 0 && <p className={s.notice}>비어 있는 기록: {miss.join(', ')}. 없는 결과는 만들어 쓰지 않아요.</p>}
       <div className={s.split}>
         <Card title="1차시 지도 — 다리가 끊긴 뒤">
-          <MapView phase="after" marks={r.marks} label="1차시 지도 읽기 전용" />
+          <MapView phase="after" marks={r.marks} small label="1차시 지도 읽기 전용" />
           <p style={{ margin: '6px 0 0', fontWeight: 700 }}>{r.problem || '문제 한 줄 미작성'}</p>
         </Card>
         <Card title="2차시 기준">

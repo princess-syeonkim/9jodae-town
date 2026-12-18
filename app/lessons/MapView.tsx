@@ -15,6 +15,8 @@ type Props = {
   onSelect?: (i: number) => void
   onMove?: (i: number, x: number, y: number) => void
   label: string
+  /** 읽기 전용 기록판처럼 다른 기록과 함께 보일 때 작게 그린다. */
+  small?: boolean
 }
 
 const W = 1000
@@ -43,7 +45,7 @@ function Building({ name, x, y, color }: (typeof SITES)[number]) {
   )
 }
 
-export default function MapView({ phase, marks, selected, onTap, onSelect, onMove, label }: Props) {
+export default function MapView({ phase, marks, selected, onTap, onSelect, onMove, label, small }: Props) {
   const ref = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const after = phase === 'after'
@@ -68,7 +70,7 @@ export default function MapView({ phase, marks, selected, onTap, onSelect, onMov
   return (
     <svg
       ref={ref}
-      className={s.map}
+      className={small ? `${s.map} ${s.mapSmall}` : s.map}
       viewBox={`0 0 ${W} ${H}`}
       role="application"
       aria-label={`${label}. ${after ? '다리가 끊긴 뒤' : '다리가 끊기기 전'} 지도. 지도를 눌러 표시하고, 표시를 끌거나 방향키로 옮겨요.`}

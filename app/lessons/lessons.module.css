@@ -22,8 +22,8 @@
   line-height: 1.5;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  /* 체험판처럼 화면을 나눠 쓸 때도 뷰포트가 아니라 이 패널 너비로 배치한다(아래 @container). */
-  container-type: inline-size;
+  /* 체험판처럼 화면을 나눠 쓸 때도 뷰포트가 아니라 이 패널 크기로 배치한다(아래 @container, 그림 높이의 cqh). */
+  container-type: size;
 }
 .root * { box-sizing: border-box; }
 
@@ -207,15 +207,21 @@
 
 /* ── 격자 편집기 ── */
 .gridWrap { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.svg { width: 100%; height: auto; max-height: 58vh; display: block; touch-action: none; user-select: none; background: #fdfbf4; border-radius: 12px; border: 1px solid var(--line); }
+/* 그림 높이는 패널 높이(cqh)에서 머리·과제·하단 막대 몫을 뺀 만큼으로 제한해, 768px 높이에서도 그림 아래쪽이 잘리지 않게 한다. */
+.svg { width: 100%; height: auto; max-height: min(58vh, calc(100cqh - 300px)); display: block; touch-action: none; user-select: none; background: #fdfbf4; border-radius: 12px; border: 1px solid var(--line); }
 .svgSmall { max-height: 30vh; }
+/* 설계 단계: 남은 높이를 격자가 채우고, 화면이 낮으면 격자가 줄어 아래 도로 줄과 재료 막대가 항상 보이게 한다. */
+.fill { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.fill > .gridWrap { flex: 1 1 auto; }
+.fill .svg { flex: 1 1 auto; min-height: 200px; }
 .svg:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .meter { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.88em; }
 .meter b { font-variant-numeric: tabular-nums; }
 
 /* ── 지도 ── */
-.map { width: 100%; height: auto; max-height: 54vh; display: block; border-radius: 12px; border: 1px solid var(--line); background: #eaf3f2; touch-action: none; }
+.map { width: 100%; height: auto; max-height: min(54vh, calc(100cqh - 280px)); display: block; border-radius: 12px; border: 1px solid var(--line); background: #eaf3f2; touch-action: none; }
+.mapSmall { max-height: min(30vh, 34cqh); }
 .markList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .markItem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; }
 .markNo { width: 28px; height: 28px; border-radius: 50%; background: var(--brick); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.85em; }
@@ -234,7 +240,7 @@
 
 @media (max-width: 1100px) {
   .bodyTeacher { grid-template-columns: minmax(0, 1fr) 260px; }
-  .split { grid-template-columns: minmax(0, 1fr); }
+  /* 1024px 태블릿 가로 화면에서도 그림과 쓰기 칸을 나란히 둔다. 좁은 패널은 아래 @container가 한 줄로 바꾼다. */
   .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

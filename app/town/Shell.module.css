@@ -15,7 +15,7 @@
 .note { color: var(--muted); font-size: 0.9em; margin: 0; }
 .bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: var(--border); background: var(--paper); }
 .prog { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-.prog:only-child { margin: 0 auto; min-height: 44px; }
+.prog:only-child { margin: 0 auto; min-height: 28px; }
 .dots { display: inline-flex; gap: 4px; }
 .dots i { width: 12px; height: 12px; border-radius: 50%; border: var(--border); background: var(--snow); }
 .dots i[data-on='1'] { background: var(--honey); }

@@ -40,7 +40,7 @@ export default function Lesson4({ p, stepId }: LessonCtx) {
 
   if (stepId === 'design')
     return (
-      <div className={s.stack}>
+      <div className={s.fill}>
         <p className={s.notice}>시작 도면: {START_TEXT[from]}. 그리는 도면은 기록에 자동 저장되고(계산에 실패해도 보존), 공통 실험을 하면 결과도 함께 남아요.</p>
         {mat.common > mat.limit && <p className={s.warn}>공통 재료 {mat.common.toFixed(1)}m가 한도 {mat.limit}m를 넘어요. 4차시 비교 실험은 할 수 있지만 5차시 실험 전에는 줄여야 해요.</p>}
         <GridEditor value={design} onChange={setDesign} label="4차시 평면 교량 설계" />
