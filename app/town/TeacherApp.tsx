@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Lesson, Record6 } from '../shared/contract'
 import { emptyRecord } from '../shared/defaults'
+import { CHOICE_LABEL } from '../shared/config'
 import { runSummary } from '../drive/BridgeSvg'
 import type { Mode } from '../shared/store'
 import { GROUPS, LESSONS, LESSON_IDS, LESSON_PHASES, parsePhase, phaseName, progressOf } from './config'
@@ -22,8 +23,8 @@ function timeline(r: Record6): { label: string; text: string }[] {
     { label: '결과', text: r.first || r.last ? runSummary(r.last ?? r.first) : '' },
     { label: '해석', text: r.driveInterpretation || r.interpretation },
     { label: '질문', text: d?.question ?? '' },
-    { label: '판단', text: d ? `${d.choice === 'accept' ? '수용' : d.choice === 'hold' ? '보류' : '거절'} · ${d.reason}` : '' },
-    { label: '수정', text: r.plan || d?.change || '' },
+    { label: '판단', text: d ? `${CHOICE_LABEL[d.choice]} · ${d.reason}` : '' },
+    { label: '수정', text: r.drivePlan || d?.change || r.plan || '' },
   ]
 }
 

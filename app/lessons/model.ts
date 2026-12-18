@@ -1,4 +1,5 @@
 import type { Design, Edge, Interview, Lesson, Point, Record6, Resident, Run, Vehicle } from '../shared/contract'
+import { CELL_M, FIXED_CROSSBEAMS, MATERIAL_LIMIT_M, WIDTH_M } from '../shared/config.ts'
 
 /* ───────── 격자 규약: 좌하단 원점, x 0~12, y 0~5 정수 ───────── */
 
@@ -6,7 +7,7 @@ export const GRID_W = 12
 export const GRID_H = 5
 export const ROAD_X = [0, 2, 4, 6, 8, 10, 12] as const
 export const ROAD_IDS: string[] = ROAD_X.map((x) => `d${x}`)
-/** 수업 설정값: 한쪽 트러스 부재 길이 합의 예산(격자 단위). 엔진 재료 계산과 별개인 화면 안내용. */
+/** 수업 설정값: 한쪽 트러스 부재 길이 합의 학급 예산(m, 도로 포함). 공통 한도(MATERIAL_LIMIT_M 150m, 양쪽+가로보)보다 엄격한 화면 안내용이며 실험을 막지 않는다. */
 export const SIDE_BUDGET = 48
 
 export type XY = { x: number; y: number }
@@ -108,11 +109,19 @@ export function edgeLength(e: Edge): number {
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
-export type Material = { members: number; side: number; both: number; crossbeams: number; budget: number; remaining: number }
+export type Material = {
+  members: number; side: number; both: number; crossbeams: number; budget: number; remaining: number
+  /** 공통 재료량(m): 엔진 materialOf와 같은 식(양쪽 옆면 + 고정 가로보 14m + 선택 가로보 2m씩) */
+  common: number
+  /** 공통 재료 한도(m) */
+  limit: number
+}
 
 /** 반대편 복제를 가정한 재료 환산. 가로보는 길이 대신 개수로 따로 센다. */
 export function material(d: Design): Material {
   const side = d.edges.reduce((s, e) => s + edgeLength(e), 0)
+  const ties = d.ties.filter((t) => !isRoadId(t)).length
+  const common = 2 * side * CELL_M + (FIXED_CROSSBEAMS + ties) * WIDTH_M
   return {
     members: d.edges.length,
     side: r2(side),
@@ -120,6 +129,8 @@ export function material(d: Design): Material {
     crossbeams: ROAD_IDS.length + d.ties.length,
     budget: SIDE_BUDGET,
     remaining: r2(SIDE_BUDGET - side),
+    common: Math.round(common * 1000) / 1000,
+    limit: MATERIAL_LIMIT_M,
   }
 }
 
@@ -237,10 +248,28 @@ export function pickIdea(ideas: Design[], i: number): Design[] {
   return [ideas[i], ...ideas.slice(0, i), ...ideas.slice(i + 1)]
 }
 
-/** 4차시 첫 편집 도면: 이미 저장된 lab > 3차시 선택안 > 기본 도로. */
-export function startDesign(r: Pick<Record6, 'lab' | 'ideas'>): Design {
-  if (r.lab) return cloneDesign(r.lab)
-  if (r.ideas[0]) return cloneDesign(r.ideas[0])
+export type StartFrom = 'labDraft' | 'lab' | 'idea' | 'base'
+export const START_TEXT: Record<StartFrom, string> = {
+  labDraft: '4차시 최신 도면',
+  lab: '4차시 정상 실험 도면',
+  idea: '3차시 선택 대안',
+  base: '기본 도로',
+}
+
+/** 4차시 시작 도면의 출처: 최신 작업 도면 > 정상 실험 도면 > 3차시 선택안 > 기본 도로. */
+export function startFrom(r: Pick<Record6, 'lab' | 'ideas' | 'labDraft'>): StartFrom {
+  if (r.labDraft) return 'labDraft'
+  if (r.lab) return 'lab'
+  if (r.ideas[0]) return 'idea'
+  return 'base'
+}
+
+/** 4차시 첫 편집 도면. 계산에 실패한 최신 도면도 그대로 이어서 고칠 수 있다. */
+export function startDesign(r: Pick<Record6, 'lab' | 'ideas' | 'labDraft'>): Design {
+  const from = startFrom(r)
+  if (from === 'labDraft') return cloneDesign(r.labDraft!)
+  if (from === 'lab') return cloneDesign(r.lab!)
+  if (from === 'idea') return cloneDesign(r.ideas[0])
   return baseDesign()
 }
 
@@ -274,6 +303,41 @@ export function labPatch(d: Design, run: Run): Pick<Record6, 'lab' | 'labRun'> {
 }
 
 export const labRunStale = (r: Pick<Record6, 'lab' | 'labRun'>) => !!r.labRun && !!r.lab && !sameDesign(r.lab, r.labRun.design)
+
+const copyRun = (run: Run): Run => ({ ...run, design: cloneDesign(run.design), profile: run.profile.slice() })
+
+/**
+ * 공통 실험 한 번의 저장. 최신 도면(labDraft)과 마지막 시도(labTry)는 계산 결과와 무관하게 남기고,
+ * 정상 계산일 때만 lab·labRun을 함께 갱신한다(실패한 시도가 정상 실험 기록을 덮지 않음).
+ */
+export function labTryPatch(d: Design, run: Run): Partial<Record6> {
+  const base = { labDraft: cloneDesign(d), labTry: copyRun(run) }
+  return comparable(run) ? { ...base, ...labPatch(d, run) } : base
+}
+
+/** 지금 도면의 실험 결과: 도면이 같은 마지막 시도, 없으면 도면이 같은 정상 실험. */
+export function runFor(r: Pick<Record6, 'labTry' | 'labRun'>, d: Design): Run | undefined {
+  if (r.labTry && sameDesign(r.labTry.design, d)) return r.labTry
+  if (r.labRun && sameDesign(r.labRun.design, d)) return r.labRun
+  return undefined
+}
+
+/** 실험 상태 4가지 + 실험 전. 계산 대기는 공용 계산 미연결·오류일 때. */
+export type LabState = 'waiting' | 'none' | 'invalid' | 'unstable' | 'ok'
+export const LAB_STATE_TEXT: Record<LabState, string> = {
+  waiting: '계산 대기',
+  none: '실험 전',
+  invalid: '도면 확인 필요',
+  unstable: '불안정 — 연결 확인 필요',
+  ok: '정상 계산',
+}
+export function labState(run: Run | undefined, waiting: boolean): LabState {
+  if (waiting) return 'waiting'
+  if (!run) return 'none'
+  if (run.outcome === 'invalid') return 'invalid'
+  if (run.outcome === 'unstable') return 'unstable'
+  return 'ok'
+}
 
 export const OUTCOME_TEXT: Record<Run['outcome'], string> = {
   compare: '비교 기록',
@@ -331,7 +395,7 @@ export function missingEvidence(r: Record6): string[] {
   if (!r.problem.trim()) out.push('1차시 문제 한 줄')
   if (!r.criteria.length) out.push('2차시 성공 기준')
   if (!r.vehicle) out.push('2차시 차량 선택')
-  if (!r.labRun) out.push('4차시 실험(미실험)')
+  if (!r.labRun) out.push(r.labTry ? '4차시 정상 실험(실패한 시도만 있음)' : '4차시 실험(미실험)')
   if (!r.first) out.push('5차시 최초 실험(미실험)')
   if (!r.last) out.push('5차시 재실험(미실험)')
   return out
@@ -346,13 +410,16 @@ export const VEHICLE_TEXT: Record<Vehicle, string> = { bus: '마을버스', ambu
 export function draftProposal(r: Record6): string {
   const miss = '(미작성)'
   const goals = goalsFrom(r)
+  const mat = (run?: Run) => (run ? `${Math.round(run.material * 10) / 10}m` : '—')
   return composeFields([
     ['문제', r.problem || miss],
     ['우선순위', r.priority || miss],
     ['시험 차량', r.vehicle ? VEHICLE_TEXT[r.vehicle] : miss],
     ['성공 기준과 판정', goals.length ? goals.map((g) => `- ${g.criterion}: ${g.level || '판정 전'}`).join('\n') : miss],
-    ['실험 결과', `4차시 ${runLabel(r.labRun)} / 5차시 최초 ${runLabel(r.first)} → 재실험 ${runLabel(r.last)}`],
-    ['개선 계획', r.plan || miss],
+    ['우리 다리', r.bridgeName || miss],
+    ['실험 결과', `4차시 ${runLabel(r.labRun ?? r.labTry)} / 5차시 최초 ${runLabel(r.first)} → 재실험 ${runLabel(r.last)} (재료 ${mat(r.first)} → ${mat(r.last)})`],
+    ['개선 계획', [r.plan && `4차시: ${r.plan}`, r.drivePlan && `5차시: ${r.drivePlan}`].filter(Boolean).join('\n') || miss],
+    ['개선 근거', r.driveJustification || miss],
     ['남은 한계', r.limits || miss],
   ])
 }
@@ -385,8 +452,10 @@ export function lessonMissing(lesson: Lesson, r: Record6): string[] {
     need(!!r.prediction.trim(), '예상')
   }
   if (lesson === 4) {
-    need(!!r.lab && extraMembers(r.lab) > 0, '도면 저장')
-    need(!!r.labRun, '공통 실험')
+    // 계산에 실패한 도면도 탐구 결과로 제출할 수 있다(5차시에서 고쳐 다시 실험).
+    const latest = r.labDraft ?? r.lab
+    need(!!latest && extraMembers(latest) > 0, '도면 저장')
+    need(!!r.labRun || !!r.labTry, '공통 실험')
     need(!!r.interpretation.trim(), '해석')
     need(!!r.plan.trim(), '바꿀 위치와 예상 효과')
   }

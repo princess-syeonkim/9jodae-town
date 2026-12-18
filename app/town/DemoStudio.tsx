@@ -11,9 +11,18 @@ export default function DemoStudio({ role }: { role?: 'student' | 'teacher' } = 
   const [ready, setReady] = useState(false)
   const [group, setGroup] = useState(8)
   const [gen, setGen] = useState(0)
-  useEffect(() => { const st = browserStore(); if (st) seedDemo(st); setReady(true) }, [])
+  useEffect(() => { const st = browserStore(); if (st) { seedDemo(st); st.close() } setReady(true) }, [])
   if (!ready) return <div className={s.page} role="status">데모 준비 중…</div>
-  const reset = () => { const st = browserStore(); if (st) { resetDemo(st); st.close() } setGen(n => n + 1) }
+  const reset = () => {
+    const st = browserStore()
+    if (st) { resetDemo(st); st.close() }
+    // 수업 모듈의 단계 위치(세션 저장소)도 처음으로 되돌린다.
+    try {
+      const ss = window.sessionStorage
+      for (const k of Object.keys(ss)) if (k.startsWith('lessons:')) ss.removeItem(k)
+    } catch { /* 세션 저장소를 못 쓰면 단계 위치만 남는다 */ }
+    setGen(n => n + 1)
+  }
   const student = <StudentApp key={`s${gen}`} mode="free" cls={DEMO_CLASS} group={group} />
   const teacher = <TeacherApp key={`t${gen}`} mode="free" cls={DEMO_CLASS} virtual />
   if (role === 'student') return <div className={s.full}>{student}</div>

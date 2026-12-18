@@ -203,10 +203,12 @@ export default function GridEditor({ value, onChange, compact, label, showTie = 
       </svg>
       <div className={s.meter} aria-live="polite">
         <span>부재 <b>{mat.members}</b>개</span>
-        <span>한쪽 재료 <b>{mat.side}</b></span>
-        <span>양쪽 환산 <b>{mat.both}</b></span>
+        <span className={mat.common > mat.limit ? s.tagWarn : undefined} title="양쪽 옆면 부재 + 고정 가로보 14m + 선택 가로보 2m씩(4·5차시 공통)">
+          공통 재료 <b>{Math.round(mat.common * 10) / 10}</b> / {mat.limit}m
+        </span>
+        <span>한쪽 옆면 <b>{mat.side}</b>m</span>
         <span>가로보 <b>{mat.crossbeams}</b>개</span>
-        <span className={mat.remaining < 0 ? s.tagWarn : undefined}>남은 예산 <b>{mat.remaining}</b> / {mat.budget}</span>
+        <span className={mat.remaining < 0 ? s.tagWarn : undefined} title="한쪽 옆면 부재 길이로 세는 학급 설계 예산(안내용)">학급 예산(한쪽) <b>{mat.remaining}</b> / {mat.budget}m 남음</span>
         {loose.length > 0 && <span className={`${s.tag} ${s.tagWarn}`}>한쪽만 이어진 점 {loose.length}개(붉은 점)</span>}
       </div>
       {confirmReset && (

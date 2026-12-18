@@ -110,10 +110,13 @@ function Summary({ groups, lesson }: { groups: ToolProps['groups']; lesson: Less
 function Compare4({ groups }: { groups: ToolProps['groups'] }) {
   const [anon, setAnon] = useState(false)
   const [nums, setNums] = useState(false)
+  // 정상 실험 쌍(lab·labRun)이 없으면 실패한 마지막 시도(labTry)를 보여 준다. 도면과 결과는 항상 같은 쌍.
+  const shown = (r?: Record6) => (r?.labRun ? { d: r.lab ?? r.labRun.design, run: r.labRun } : r?.labTry ? { d: r.labTry.design, run: r.labTry } : null)
   const items = useMemo(() => {
     const list = GROUP_NOS.map((g) => ({ g, r: groups[g] }))
+    const key = (r?: Record6) => { const v = shown(r); return v ? serializeDesign(v.d) : '' }
     // 익명일 때는 모둠 번호와 무관한 순서(도면 모양 순)로 섞는다.
-    return anon ? [...list].sort((a, b) => (a.r?.lab ? serializeDesign(a.r.lab) : '').localeCompare(b.r?.lab ? serializeDesign(b.r.lab) : '')) : list
+    return anon ? [...list].sort((a, b) => key(a.r).localeCompare(key(b.r))) : list
   }, [groups, anon])
   const scale = sharedScale(GROUP_NOS.map((g) => groups[g]?.labRun))
   return (
@@ -125,17 +128,21 @@ function Compare4({ groups }: { groups: ToolProps['groups'] }) {
         <button type="button" className={`${s.chip} ${nums ? s.chipOn : ''}`} aria-pressed={nums} onClick={() => setNums(!nums)}>교사용 수치</button>
       </div>
       <div className={s.compare} style={{ marginTop: 8 }}>
-        {items.map(({ g, r }, i) => (
-          <div key={g} className={s.compareCell}>
-            <b>{anon ? `${ANON[i]} 도면` : `${g}모둠`}</b>
-            {r?.lab ? (
-              <DesignView design={r.lab} run={r.labRun} scale={scale} showNumbers={nums && !anon} small label={anon ? `${ANON[i]} 도면` : `${g}모둠 도면`} />
-            ) : (
-              <p>도면 미저장 · {runLabel(r?.labRun)}</p>
-            )}
-            {!anon && r && <p>계획: {parseFields(r.plan)['바꿀 위치'] || r.plan || '—'}</p>}
-          </div>
-        ))}
+        {items.map(({ g, r }, i) => {
+          const v = shown(r)
+          return (
+            <div key={g} className={s.compareCell}>
+              <b>{anon ? `${ANON[i]} 도면` : `${g}모둠`}</b>
+              {v ? (
+                <DesignView design={v.d} run={v.run} scale={scale} showNumbers={nums && !anon} small label={anon ? `${ANON[i]} 도면` : `${g}모둠 도면`} />
+              ) : (
+                <p>실험 전{r?.labDraft ? ' · 도면 작성 중' : ''}</p>
+              )}
+              {v && !r?.labRun && <p>정상 실험 없음 · 마지막 시도 {runLabel(v.run)}</p>}
+              {!anon && r && <p>계획: {parseFields(r.plan)['바꿀 위치'] || r.plan || '—'}</p>}
+            </div>
+          )
+        })}
       </div>
       {anon && <p className={s.muted}>익명 보기에는 도면과 실험 요약만 보여요. 수치와 글은 숨겨요.</p>}
     </section>
@@ -149,8 +156,8 @@ function Rubric({ groups }: { groups: ToolProps['groups'] }) {
   const evidence = (area: string): string[] => {
     if (!r) return []
     if (area === '문제 정의') return [`문제: ${r.problem || '—'}`, `요구·충돌: ${r.needs ? '작성' : '—'}`, `기준: ${r.criteria.join(' / ') || '—'}`]
-    if (area === '구조 원리 적용') return [`선택 근거: ${r.strategy || '—'}`, `4차시 해석: ${r.interpretation || '—'}`]
-    if (area === '개선 판단') return [`계획: ${r.plan || '—'}`, `실험: 4차시 ${runLabel(r.labRun)}, 5차시 ${runLabel(r.first)}→${runLabel(r.last)}`]
+    if (area === '구조 원리 적용') return [`선택 근거: ${r.strategy || '—'}`, `4차시 해석: ${r.interpretation || '—'}`, `5차시 해석: ${r.driveInterpretation || '—'}`]
+    if (area === '개선 판단') return [`4차시 계획: ${r.plan || '—'}`, `5차시 계획: ${r.drivePlan || '—'}`, `5차시 근거: ${r.driveJustification || '—'}`, `실험: 4차시 ${runLabel(r.labRun ?? r.labTry)}, 5차시 ${runLabel(r.first)}→${runLabel(r.last)}`]
     const goals = goalsFrom(r)
     return [`목표 판정: ${goals.map((x) => x.level || '미판정').join(', ') || '—'}`, `제안: ${r.action ? '작성' : '—'}`, `한계: ${r.limits || '—'}`]
   }

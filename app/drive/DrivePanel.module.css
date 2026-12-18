@@ -11,11 +11,19 @@
 .editWrap { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .canvas { min-height: 220px; height: clamp(220px, 45vh, 460px); background: #fffdf6; border: var(--border); border-radius: var(--radius); padding: 6px; min-width: 0; }
 .editor { width: 100%; height: 100%; display: block; touch-action: manipulation; }
-.create, .drive, .improve { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 12px; min-width: 0; }
+.create, .drive, .improve, .prep { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 12px; min-width: 0; }
+.prep { grid-template-columns: minmax(240px, 1fr) minmax(240px, 1fr); }
+.carry { background: #fffdf6; border: var(--border); border-radius: var(--radius); padding: 8px 12px; min-width: 0; }
+.carry h3 { margin: 0 0 6px; }
+.carry dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
+.carry dt { color: var(--muted); font-size: 0.9em; }
+.carry dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.carry ul { margin: 0; padding-left: 18px; }
+.pre { white-space: pre-wrap; }
 .improve { grid-template-columns: 1fr; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .compare > :nth-child(n + 3) { grid-column: 1 / -1; }
 .thumb { height: clamp(120px, 20vh, 200px); }
 .teacher { display: flex; flex-direction: column; gap: 10px; }
 .groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 900px) { .create, .drive { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .create, .drive, .prep { grid-template-columns: 1fr; } }

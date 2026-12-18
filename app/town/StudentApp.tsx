@@ -31,7 +31,7 @@ type Props = {
 }
 
 export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit, overlay, highlight, onLessonChange, banner, extra, groupsView, toolMode }: Props) {
-  const { entry, record, patch, finish, celebrate, save, update } = useGroupEntry(mode, cls, group, readOnly)
+  const { entry, record, patch, finish, celebrate, save, update, ready } = useGroupEntry(mode, cls, group, readOnly)
   const klass = useClassState(mode, cls, readOnly)
   const [view, setViewRaw] = useState<Lesson | null>(null)
   const [bridge, setBridge] = useState<null | 'top' | 'bottom'>(null)
@@ -89,8 +89,11 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
     </div>
   )
 
-  const bridgeDesign = bridge === 'top' ? record.lab : (record.last?.design ?? record.draft)
-  const bridgeRun = bridge === 'top' ? record.labRun : (record.last ?? record.first)
+  // 상단 다리 = 4차시(정상 실험 쌍 → 실패한 마지막 시도 쌍 → 최신 도면), 하단 다리 = 5차시(최종 → 최초 → 작업 도면). 도면과 결과는 항상 같은 쌍으로 보여 준다.
+  const topRun = record.labRun ?? record.labTry
+  const bottomRun = record.last ?? record.first
+  const bridgeDesign = bridge === 'top' ? (record.lab ?? topRun?.design ?? record.labDraft) : (bottomRun?.design ?? record.draft)
+  const bridgeRun = bridge === 'top' ? topRun : bottomRun
 
   return (
     <Shell
@@ -103,7 +106,12 @@ export default function StudentApp({ mode, cls, group, readOnly, openAll, onExit
       prev={{ label: '이전', disabled: true }}
       next={{ label: '다음', disabled: true }}
     >
-      {toolProps ? <div style={{ height: '100%', minHeight: 0, overflow: 'auto' }}><ToolSlot {...toolProps} /></div> : (
+      {toolProps ? (
+        <div style={{ height: '100%', minHeight: 0, overflow: 'auto' }}>
+          {/* 모둠·차시가 바뀌면 이전 모둠 기록이 남은 채로 수업 모듈이 초기화되지 않도록, 새 기록을 읽은 뒤에 새로 연다. */}
+          {ready ? <ToolSlot key={`${group}:${view}`} {...toolProps} /> : <p role="status">기록을 불러오는 중…</p>}
+        </div>
+      ) : (
         <Village record={record} open={open} celebrated={entry.celebrated} onCelebrated={readOnly ? undefined : celebrate}
           onOpenLesson={setView} onOpenBridge={setBridge} highlight={highlight} overlay={overlay} />
       )}

@@ -20,10 +20,24 @@ export const pointId = (x: number, y: number) => (y === 0 && x % 2 === 0 ? `d${x
 
 export const clone = <T,>(v: T): T => structuredClone(v)
 
-/** lab은 최초 1회만 복사. draft가 이미 있으면 그대로 우선한다. */
-export function pickDraft(lab: Design | undefined, draft: Design | undefined): { draft: Design; from: 'draft' | 'lab' | 'initial' } {
-  if (draft) return { draft: clone(draft), from: 'draft' }
-  if (lab) return { draft: clone(lab), from: 'lab' }
+export type DraftFrom = 'draft' | 'labDraft' | 'lab' | 'idea' | 'initial'
+export const DRAFT_FROM_TEXT: Record<DraftFrom, string> = {
+  draft: '저장된 5차시 작업 도면',
+  labDraft: '4차시 최신 도면',
+  lab: '4차시 정상 실험 도면',
+  idea: '3차시 선택 대안',
+  initial: '기본 도로',
+}
+
+/**
+ * 5차시 시작 도면. 저장된 5차시 draft > 4차시 최신 도면 > 4차시 정상 실험 도면 > 3차시 선택안 > 기본 도로.
+ * 언제나 복사본을 돌려주므로 앞 차시 원본은 바뀌지 않는다.
+ */
+export function pickDraft(rec: { draft?: Design; labDraft?: Design; lab?: Design; ideas?: Design[] }): { draft: Design; from: DraftFrom } {
+  if (rec.draft) return { draft: clone(rec.draft), from: 'draft' }
+  if (rec.labDraft) return { draft: clone(rec.labDraft), from: 'labDraft' }
+  if (rec.lab) return { draft: clone(rec.lab), from: 'lab' }
+  if (rec.ideas?.[0]) return { draft: clone(rec.ideas[0]), from: 'idea' }
   return { draft: initialDesign(), from: 'initial' }
 }
 
@@ -92,10 +106,11 @@ export function bridgeSegments(d: Design): { a: [number, number, number]; b: [nu
 
 export function runLast(d: Design, v: Run['vehicle'], run: typeof engineRun = engineRun): Run { return run(d, v) }
 
-export function stepStatus(rec: { draft?: unknown; first?: unknown; last?: unknown; interpretation: string; justification: string }): string {
-  if (rec.last && rec.justification) return 'L5:improve:done'
+/** 5차시 진행 위치. 5차시 전용 해석·근거(driveInterpretation·driveJustification)로만 판단한다. */
+export function stepStatus(rec: { draft?: unknown; first?: unknown; last?: unknown; driveInterpretation?: string; driveJustification?: string }): string {
+  if (rec.last && rec.driveJustification?.trim()) return 'L5:improve:done'
   if (rec.last) return 'L5:improve'
-  if (rec.first && rec.interpretation) return 'L5:improve'
+  if (rec.first && rec.driveInterpretation?.trim()) return 'L5:improve'
   if (rec.first) return 'L5:drive'
   if (rec.draft) return 'L5:draw'
   return 'L5:prep'

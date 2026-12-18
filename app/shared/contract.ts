@@ -69,6 +69,8 @@ export type Record6 = {
   driveInterpretation?: string
   /** 5차시 개선 계획(4차시 plan과 별도 보존) */
   drivePlan?: string
+  /** 5차시 개선 근거(같은 차량 재실험 비교). 6차시 목표 판정 justification과 별도 보존 */
+  driveJustification?: string
   history?: Run[]
   first?: Run
   last?: Run

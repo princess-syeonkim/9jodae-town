@@ -4,16 +4,20 @@ import { warren } from '../shared/fixtures'
 import { addEdge, diffDesigns, pickDraft, project, removeEdge, toggleTie } from './logic'
 
 describe('drive logic', () => {
-  it('lab은 최초 1회만 복사, draft가 있으면 draft 우선, lab 원본 불변', () => {
+  it('복원 우선순위: 5차시 draft > 4차시 최신 > 4차시 정상 > 3차시 선택안 > 기본 도로, 원본 불변', () => {
     const lab = warren()
     const snapshot = JSON.stringify(lab)
-    const a = pickDraft(lab, undefined)
+    const a = pickDraft({ lab })
     expect(a.from).toBe('lab')
     a.draft.edges.pop()
     expect(JSON.stringify(lab)).toBe(snapshot)
     const draft = initialDesign()
-    expect(pickDraft(lab, draft).from).toBe('draft')
-    expect(pickDraft(undefined, undefined).from).toBe('initial')
+    const labDraft = { ...warren(), color: '#ce6251' }
+    expect(pickDraft({ draft, labDraft, lab, ideas: [warren()] }).from).toBe('draft')
+    expect(pickDraft({ labDraft, lab, ideas: [warren()] }).from).toBe('labDraft')
+    expect(pickDraft({ labDraft, lab }).draft.color).toBe('#ce6251')
+    expect(pickDraft({ ideas: [warren()] }).from).toBe('idea')
+    expect(pickDraft({ ideas: [] }).from).toBe('initial')
   })
   it('부재 추가·삭제·중복·고아 절점 정리', () => {
     let d = initialDesign()

@@ -57,7 +57,7 @@ export function useSaver(): Saver {
  * 화면을 떠나거나 중간 저장을 누르면 남은 초안을 바로 저장한다.
  * 이 화면에서 한 번 고치기 시작하면 바깥 값으로 덮어쓰지 않는다(입력 중 공백·줄바꿈 보존).
  */
-export function useDraft<T>(value: T, commitValue: (v: T) => Partial<Record6>, delay = 700): [T, (v: T) => void] {
+export function useDraft<T>(value: T, commitValue: (v: T) => Partial<Record6>, delay = 700): [T, (v: T) => void, () => void] {
   const { save, register } = useSaver()
   const [text, setText] = useState<T>(value)
   const pending = useRef<{ v: T } | null>(null)
@@ -98,7 +98,7 @@ export function useDraft<T>(value: T, commitValue: (v: T) => Partial<Record6>, d
     },
     [flush, delay],
   )
-  return [text, change]
+  return [text, change, flush]
 }
 
 /** 이름표 묶음 문자열(■ 이름표) 한 칸을 여러 입력칸으로 나눠 편집한다. */

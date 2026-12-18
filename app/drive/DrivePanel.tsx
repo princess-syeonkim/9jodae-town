@@ -2,15 +2,25 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Design, Point, Run, ToolProps, Vehicle } from '../shared/contract'
-import { COMPARISON_NOTE, MATERIAL_LIMIT_M, VEHICLE_LABEL } from '../shared/config'
+import { CHOICE_LABEL, COMPARISON_NOTE, MATERIAL_LIMIT_M, VEHICLE_LABEL } from '../shared/config'
 import { GRID_H, GRID_W } from '../shared/defaults'
 import { materialOf } from '../shared/engine'
+import { parseFields } from '../lessons/model'
 import BridgeSvg, { runSummary } from './BridgeSvg'
-import { STEPS, addEdge, clone, diffDesigns, edgeKey, pickDraft, pointId, removeEdge, stepStatus, toggleTie } from './logic'
+import { DRAFT_FROM_TEXT, STEPS, addEdge, clone, diffDesigns, edgeKey, pickDraft, pointId, removeEdge, stepStatus, toggleTie } from './logic'
+import type { DraftFrom } from './logic'
 import s from './DrivePanel.module.css'
 
 const COLORS = ['#22675b', '#ce6251', '#e9a83a', '#68b7cd', '#203c50']
 const VEHICLES: Vehicle[] = ['bus', 'ambulance', 'truck']
+const FROM_HELP: Record<DraftFrom, string> = {
+  draft: '지난번에 고치던 5차시 도면을 이어서 열었어요.',
+  labDraft: '4차시에 마지막으로 그린 도면을 복사해 왔어요. 4차시 기록은 그대로 남아요.',
+  lab: '4차시 공통 실험을 마친 도면을 복사해 왔어요. 4차시 기록은 그대로 남아요.',
+  idea: '4차시 도면이 없어 3차시에 고른 설계 대안에서 시작해요.',
+  initial: '앞 차시 도면이 없어 기본 도로에서 시작해요. DRAW에서 직접 만들어요.',
+}
+const failed = (r?: Run) => !!r && (r.outcome === 'unstable' || r.outcome === 'invalid')
 
 function Editor({ design, mode, onAdd, onRemove, onTie }: {
   design: Design; mode: 'add' | 'delete' | 'tie'
@@ -85,7 +95,7 @@ function Teacher({ props }: { props: ToolProps }) {
             <div key={g} className="card">
               <strong>{g}모둠</strong>
               <div>{r ? `${label}${st.endsWith('done') ? ' 완료' : ''}` : '기록 없음'}</div>
-              <div className={s.hint}>{r ? `재실험 ${r.history?.length ?? 0}회 · ${runSummary(r.last ?? r.first)}` : ''}</div>
+              <div className={s.hint}>{r ? `실험 ${r.history?.length ?? 0}회 · ${runSummary(r.last ?? r.first)}` : ''}</div>
             </div>
           )
         })}
@@ -108,22 +118,27 @@ export default function DrivePanel(props: ToolProps) {
   const [undo, setUndo] = useState<Design[]>([])
   const [redo, setRedo] = useState<Design[]>([])
   const inited = useRef(false)
+  // 처음 열 때 어디서 도면을 가져왔는지(저장 전 기록 기준). 복원 우선순위는 pickDraft 참고.
+  const [from] = useState<DraftFrom>(() => pickDraft(record).from)
   const draft = record.draft
   const vehicle = record.vehicle
 
   useEffect(() => {
     if (readOnly || inited.current || record.draft) return
     inited.current = true
-    patch({ draft: pickDraft(record.lab, undefined).draft })
-  }, [readOnly, record.draft, record.lab, patch])
+    patch({ draft: pickDraft(record).draft })
+  }, [readOnly, record, patch])
 
-  const lab = record.lab
-  const labUsable = lab ? run(lab, vehicle ?? 'bus').peak !== null : false
   const preview: Run | null = useMemo(() => (draft && vehicle ? run(draft, vehicle) : null), [draft, vehicle, run])
   const material = draft ? materialOf(draft) : 0
   const over = material > MATERIAL_LIMIT_M
   const diff = draft && record.first ? diffDesigns(record.first.design, draft) : null
   const signalled = STEPS.findIndex(x => x.id === props.phase)
+  const lab4 = failed(record.labTry)
+    ? `4차시 마지막 공통 실험은 「${runSummary(record.labTry)}」였어요. 실패한 도면도 여기서 고쳐 다시 실험할 수 있어요.${record.labRun ? ` (정상 실험 기록: ${runSummary(record.labRun)})` : ''}`
+    : record.labRun ? `4차시 공통 실험(버스): ${runSummary(record.labRun)}` : '4차시 공통 실험 기록이 없어요.'
+  const lastDecision = [...record.decisions].reverse().find(d => d.lesson === 5)
+  const plan4 = Object.entries(parseFields(record.plan))
 
   if (readOnly) return <Teacher props={props} />
 
@@ -144,7 +159,7 @@ export default function DrivePanel(props: ToolProps) {
   }
 
   const canFirstRun = !!draft && !!vehicle && !!record.drivePrediction?.trim() && !!preview && preview.peak !== null && !over && !record.first
-  const canRerun = !!draft && !!vehicle && !!record.first && !!record.interpretation.trim() && !!record.plan.trim() && !!diff && diff.count > 0 && !!preview && preview.peak !== null && !over
+  const canRerun = !!draft && !!vehicle && !!record.first && !!record.driveInterpretation?.trim() && !!record.drivePlan?.trim() && !!diff && diff.count > 0 && !!preview && preview.peak !== null && !over
   const scale = (() => {
     const peaks = [record.first?.peak, record.last?.peak].filter((x): x is number => typeof x === 'number' && x > 0)
     return peaks.length ? 1.2 / Math.max(...peaks) : 1
@@ -190,19 +205,37 @@ export default function DrivePanel(props: ToolProps) {
       )}
       <div className={s.body}>
         {step === 0 && (
-          <div className={s.col}>
-            <h3>내 설계 불러오기</h3>
-            <p>{lab ? (labUsable ? '3차시 실험 설계를 복사해 왔어요. 원본은 그대로 남아요.' : '3차시 설계가 아직 계산되지 않아요. DRAW에서 삼각형으로 보완해 보세요.') : '3차시 설계가 없어서 기본 도로에서 시작해요. DRAW에서 직접 만들어요.'}</p>
-            <h3>실험 차량</h3>
-            {record.first
-              ? <p>최초 실험 차량: <strong>{vehicle ? VEHICLE_LABEL[vehicle] : ''}</strong> (고정)</p>
-              : (
-                <div className={s.row} role="radiogroup" aria-label="실험 차량">
-                  {VEHICLES.map(v => <button key={v} role="radio" aria-checked={vehicle === v} className={vehicle === v ? 'primary' : ''} onClick={() => patch({ vehicle: v })}>{VEHICLE_LABEL[v]}</button>)}
-                </div>
-              )}
-            {!vehicle && <p className={s.hint}>2차시에 차량을 고르지 않았어요. 직접 골라 주세요.</p>}
-            <button className="primary" disabled={!vehicle} onClick={() => setStep(1)}>DRAW 시작</button>
+          <div className={s.prep}>
+            <div className={s.col}>
+              <h3>내 설계 불러오기</h3>
+              <p><strong>{DRAFT_FROM_TEXT[from]}</strong> — {FROM_HELP[from]}</p>
+              <p className={s.hint}>{lab4}</p>
+              {preview && preview.peak === null && <p role="status" className={s.alert}>지금 도면은 아직 계산되지 않아요. DRAW·CONNECT에서 삼각형으로 보완해 보세요.</p>}
+              <h3>실험 차량</h3>
+              {record.first
+                ? <p>최초 실험 차량: <strong>{vehicle ? VEHICLE_LABEL[vehicle] : ''}</strong> (고정)</p>
+                : (
+                  <div className={s.row} role="radiogroup" aria-label="실험 차량">
+                    {VEHICLES.map(v => <button key={v} role="radio" aria-checked={vehicle === v} className={vehicle === v ? 'primary' : ''} onClick={() => patch({ vehicle: v })}>{VEHICLE_LABEL[v]}</button>)}
+                  </div>
+                )}
+              {!vehicle && <p className={s.hint}>2차시에 차량을 고르지 않았어요. 성공 기준에 맞는 차량을 직접 골라 주세요.</p>}
+              <button className="primary" disabled={!vehicle} onClick={() => setStep(1)}>DRAW 시작</button>
+            </div>
+            <section className={s.carry} aria-label="앞 차시에서 가져온 기록">
+              <h3>앞 차시에서 가져온 기록</h3>
+              <dl>
+                <dt>해결할 문제(1차시)</dt><dd>{record.problem || '(미작성)'}</dd>
+                <dt>우선순위(2차시)</dt><dd>{record.priority || '(미작성)'}</dd>
+                <dt>성공 기준(2차시)</dt>
+                <dd>{record.criteria.length ? <ul>{record.criteria.map((c, i) => <li key={i}>{c}</li>)}</ul> : '(2차시 기준 없음)'}</dd>
+                <dt>시험 차량</dt><dd>{vehicle ? `${VEHICLE_LABEL[vehicle]}${record.first ? '' : ' · 2차시 선택(바꿀 수 있어요)'}` : '(미선택)'}</dd>
+                <dt>설계 의도(3차시)</dt><dd>{record.strategy || '(미작성)'}</dd>
+                <dt>실험 해석(4차시)</dt><dd>{record.interpretation || '(미작성)'}</dd>
+                <dt>개선 계획(4차시)</dt>
+                <dd>{plan4.length ? <ul>{plan4.map(([k, v]) => <li key={k}>{k}: {v || '(미작성)'}</li>)}</ul> : <span className={s.pre}>{record.plan || '(미작성)'}</span>}</dd>
+              </dl>
+            </section>
           </div>
         )}
         {(step === 1 || step === 2) && editorBlock}
@@ -225,34 +258,44 @@ export default function DrivePanel(props: ToolProps) {
         {step === 4 && draft && (
           <div className={s.drive}>
             <div className={s.col}>
-              <p>차량: <strong>{vehicle ? VEHICLE_LABEL[vehicle] : '선택 필요'}</strong></p>
+              <p>차량: <strong>{vehicle ? VEHICLE_LABEL[vehicle] : '선택 필요'}</strong>{record.criteria[0] ? <> · 성공 기준: {record.criteria[0]}</> : null}</p>
               <label>먼저 예측해 보세요. 어디가 가장 많이 처질까요?
                 <textarea rows={3} value={record.drivePrediction ?? ''} onChange={e => patch({ drivePrediction: e.target.value })} disabled={!!record.first} />
               </label>
-              <p className={s.hint}>미리 계산: {runSummary(preview ?? undefined)}</p>
+              {/* 결과 수치는 실험 뒤에만 보여 준다(예측 전 정답 노출 방지). */}
+              {!record.first && (
+                <p className={s.hint}>
+                  {!preview ? '차량을 먼저 골라요.' : preview.peak === null ? '지금 도면은 계산할 수 없어요. DRAW·CONNECT에서 고쳐요.' : `실험 준비 완료 · 재료 ${material.toFixed(1)}m / ${MATERIAL_LIMIT_M}m`}
+                </p>
+              )}
               <button className="primary" disabled={!canFirstRun} onClick={() => execute(true)}>{record.first ? '실험 완료' : '목표 차량 실험하기'}</button>
               {!record.first && !record.drivePrediction?.trim() && <p className={s.hint}>예측을 쓰면 실험할 수 있어요.</p>}
               {record.first && (<>
-                <label>결과를 해석해 보세요. 어디가 왜 처졌나요?
-                  <textarea rows={4} value={record.driveInterpretation ?? ''} onChange={e => patch({ driveInterpretation: e.target.value, interpretation: e.target.value, notes: { ...record.notes, 5: e.target.value } })} />
+                <label>결과를 해석해 보세요. 어디가 왜 처졌나요? 예측과 무엇이 달랐나요?
+                  <textarea rows={4} value={record.driveInterpretation ?? ''} onChange={e => patch({ driveInterpretation: e.target.value })} />
                 </label>
-                {record.interpretation.trim() ? props.aid({ kind: 'coach', student: record.interpretation }) : <p className={s.hint}>해석을 쓰면 구조대에게 물어볼 수 있어요.</p>}
+                {props.aid({ kind: 'coach', student: record.driveInterpretation ?? '' }) ?? (
+                  <p className={s.hint}>질문 카드: 가장 많이 처진 곳 주변의 부재는 당겨질까요, 눌릴까요? 예측과 다른 점은 무엇인가요?</p>
+                )}
               </>)}
             </div>
             <div className={s.canvas}>
               <BridgeSvg design={record.first?.design ?? draft} view="front" color={color} deflection={record.first?.peak ? { profile: record.first.profile, scale } : undefined} label="실험 결과" />
-              <p className={s.hint}>{runSummary(record.first)} · {COMPARISON_NOTE}</p>
+              <p className={s.hint}>{record.first ? runSummary(record.first) : '실험 전'} · {COMPARISON_NOTE}</p>
             </div>
           </div>
         )}
         {step === 5 && draft && (
           <div className={s.improve}>
-            {!record.first || !record.interpretation.trim()
+            {!record.first || !record.driveInterpretation?.trim()
               ? <p role="status">DRIVE에서 먼저 실험하고 해석을 쓰면 개선할 수 있어요.</p>
               : (<>
                 <div className={s.col}>
+                  {lastDecision && (
+                    <p className={s.hint}>구조대 질문에 대한 우리 판단: <strong>{CHOICE_LABEL[lastDecision.choice]}</strong>{lastDecision.reason ? ` — ${lastDecision.reason}` : ''}</p>
+                  )}
                   <label>바꿀 위치와 예상 효과 (한 가지만 바꿔요)
-                    <textarea rows={3} value={record.plan} onChange={e => patch({ plan: e.target.value, notes: { ...record.notes, 5: e.target.value } })} />
+                    <textarea rows={3} value={record.drivePlan ?? ''} onChange={e => patch({ drivePlan: e.target.value })} />
                   </label>
                   {editorBlock}
                   <div>
@@ -267,7 +310,7 @@ export default function DrivePanel(props: ToolProps) {
                     {diff && diff.count > 1 && <p role="alert" className={s.alert}>여러 요소가 함께 바뀌었어요. 한 가지만 바꿔야 효과를 비교할 수 있어요.</p>}
                   </div>
                   <button className="primary" disabled={!canRerun} onClick={() => execute(false)}>같은 차량으로 다시 실험</button>
-                  {!record.plan.trim() && <p className={s.hint}>바꿀 위치와 예상 효과를 먼저 써요.</p>}
+                  {!record.drivePlan?.trim() && <p className={s.hint}>바꿀 위치와 예상 효과를 먼저 써요.</p>}
                 </div>
                 {record.last && record.first && (
                   <div className={s.compare}>
@@ -278,11 +321,14 @@ export default function DrivePanel(props: ToolProps) {
                         <div>{runSummary(r)}</div>
                       </div>
                     ))}
-                    <p className={s.hint}>같은 배율·같은 차량 기준 비교예요. 성공 기준: {record.criteria.length ? record.criteria.join(', ') : '(2차시 기준 없음)'}</p>
-                    <label>근거를 적어 제출해요
-                      <textarea rows={3} value={record.justification} onChange={e => patch({ justification: e.target.value })} />
+                    <p className={s.hint}>
+                      같은 배율·같은 차량({VEHICLE_LABEL[record.first.vehicle]}) 기준 비교 · 재료 {record.first.material.toFixed(1)}m → {record.last.material.toFixed(1)}m
+                      {' '}({record.last.material - record.first.material >= 0 ? '+' : ''}{(record.last.material - record.first.material).toFixed(1)}m) · 성공 기준: {record.criteria.length ? record.criteria.join(', ') : '(2차시 기준 없음)'}
+                    </p>
+                    <label>근거를 적어 제출해요 — 최초와 최종 결과를 비교하면 무엇이 나아졌나요?
+                      <textarea rows={3} value={record.driveJustification ?? ''} onChange={e => patch({ driveJustification: e.target.value })} />
                     </label>
-                    <button className="primary" disabled={!record.justification.trim()} onClick={props.finish}>5차시 제출</button>
+                    <button className="primary" disabled={!record.driveJustification?.trim()} onClick={props.finish}>5차시 제출</button>
                   </div>
                 )}
               </>)}

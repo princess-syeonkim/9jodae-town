@@ -17,7 +17,8 @@ function useStored<T extends { v: number; rev: number; updatedAt: number }>(key:
   const store = useStore()
   const [value, setValue] = useState<T>(fresh)
   const [save, setSave] = useState<SaveState>({ kind: 'idle' })
-  const [ready, setReady] = useState(false)
+  // 지금 key의 값을 실제로 읽었는지. key가 바뀐 직후 한 번은 이전 key의 값이 남아 있으므로 ready가 아니다.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const freshRef = useRef(fresh); freshRef.current = fresh
   const valueRef = useRef(value); valueRef.current = value
 
@@ -26,10 +27,12 @@ function useStored<T extends { v: number; rev: number; updatedAt: number }>(key:
     if (store === undefined) return
     if (!store) { setSave({ kind: 'noStorage', message: '이 브라우저에서는 저장할 수 없어요' }); return }
     const load = () => setValue(store.read(key, freshRef.current))
-    load(); setReady(true)
+    load(); setLoadedKey(key)
     if (readOnly) return
     return store.subscribe(key, load)
   }, [key, store, readOnly])
+
+  const ready = store === null || !key || loadedKey === key
 
   const update = useCallback((fn: (v: T) => T): SaveResult => {
     const cur = valueRef.current

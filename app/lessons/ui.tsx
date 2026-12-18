@@ -24,14 +24,15 @@ type TextProps = {
 
 /** 기록 한 칸에 바로 이어지는 글 입력. 잠시 멈추면 저장된다. */
 export function DraftText({ label, value, toPatch, rows = 2, placeholder, hint, disabled }: TextProps) {
-  const [text, setText] = useDraft(value, toPatch)
+  // 칸을 벗어나면 바로 저장: 곧이어 누르는 도움 질문이 지금 쓴 문장을 그대로 받는다.
+  const [text, setText, flush] = useDraft(value, toPatch)
   return (
     <label className={s.label}>
       {label}
       {rows > 1 ? (
-        <textarea className={s.textarea} rows={rows} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} disabled={disabled} />
+        <textarea className={s.textarea} rows={rows} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={flush} disabled={disabled} />
       ) : (
-        <input className={s.input} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} disabled={disabled} />
+        <input className={s.input} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onBlur={flush} disabled={disabled} />
       )}
       {hint}
     </label>

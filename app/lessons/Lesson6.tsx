@@ -1,6 +1,7 @@
 'use client'
 
 import type { Record6 } from '../shared/contract'
+import { CHOICE_LABEL, MATERIAL_LIMIT_M } from '../shared/config'
 import s from './lessons.module.css'
 import DesignView from './DesignView'
 import MapView from './MapView'
@@ -26,6 +27,10 @@ export default function Lesson6({ p, stepId }: LessonCtx) {
 
 export function Load({ r }: { r: Record6 }) {
   const miss = missingEvidence(r)
+  const l4 = r.labRun ? { d: r.lab ?? r.labRun.design, run: r.labRun } : r.labTry ? { d: r.labTry.design, run: r.labTry } : null
+  const decisions = r.decisions.filter((d) => d.lesson === 4 || d.lesson === 5)
+  const latest = decisions[decisions.length - 1]
+  const mat = r.first ? `${r.first.material.toFixed(1)}m${r.last ? ` → ${r.last.material.toFixed(1)}m` : ''}` : '미실험'
   return (
     <div className={s.stack}>
       {miss.length > 0 && <p className={s.notice}>비어 있는 기록: {miss.join(', ')}. 없는 결과는 만들어 쓰지 않아요.</p>}
@@ -44,10 +49,21 @@ export function Load({ r }: { r: Record6 }) {
         </Card>
       </div>
       <div className={s.split3}>
-        <Card title={`4차시 공통 실험 · ${runLabel(r.labRun)}`}>{r.lab ? <DesignView design={r.lab} run={r.labRun} small label="4차시 도면" /> : <p className={s.muted}>미실험</p>}</Card>
+        <Card title={`4차시 공통 실험 · ${runLabel(l4?.run)}`}>{l4 ? <DesignView design={l4.d} run={l4.run} small label="4차시 도면" /> : <p className={s.muted}>미실험</p>}</Card>
         <Card title={`5차시 최초 · ${runLabel(r.first)}`}>{r.first ? <DesignView design={r.first.design} run={r.first} small label="5차시 최초 실험" /> : <p className={s.muted}>미실험</p>}</Card>
         <Card title={`5차시 최종 · ${runLabel(r.last)}`}>{r.last ? <DesignView design={r.last.design} run={r.last} small label="5차시 최종 실험" /> : <p className={s.muted}>미실험</p>}</Card>
       </div>
+      <Card title={`${r.bridgeName || '우리 다리'} — 실험 해석과 개선 기록`}>
+        <dl className={s.facts}>
+          <dt>재료(최초→최종)</dt><dd>{mat}{r.first ? ` · 한도 ${MATERIAL_LIMIT_M}m` : ''} · 실험 {r.history?.length ?? 0}회</dd>
+          <dt>4차시 해석</dt><dd>{r.interpretation || '(미작성)'}</dd>
+          <dt>5차시 해석</dt><dd>{r.driveInterpretation || '(미작성)'}</dd>
+          <dt>5차시 개선 계획</dt><dd>{r.drivePlan || '(미작성)'}</dd>
+          <dt>5차시 개선 근거</dt><dd>{r.driveJustification || '(미작성)'}</dd>
+          <dt>구조대 질문 판단</dt>
+          <dd>{latest ? `${decisions.length}건 · 최근 ${latest.lesson}차시 「${CHOICE_LABEL[latest.choice]}」 ${latest.reason}` : '기록 없음'}</dd>
+        </dl>
+      </Card>
     </div>
   )
 }

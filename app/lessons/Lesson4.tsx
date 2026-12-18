@@ -1,57 +1,39 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import type { Design } from '../shared/contract'
+import { useState } from 'react'
+import type { Design, Run } from '../shared/contract'
 import s from './lessons.module.css'
 import Aid from './Aid'
 import DesignView from './DesignView'
 import GridEditor from './GridEditor'
-import { useFields, useSaver } from './hooks'
-import { comparable, extraMembers, labPatch, notePatch, parseDesign, parseFields, runSafely, sameDesign, serializeDesign, startDesign } from './model'
+import { useDraft, useFields, useSaver } from './hooks'
+import {
+  LAB_STATE_TEXT, START_TEXT, cloneDesign, comparable, extraMembers, labState, labTryPatch, material, notePatch,
+  parseFields, runFor, runLabel, runSafely, sameDesign, startDesign, startFrom,
+} from './model'
 import { Card, DraftText, Example } from './ui'
 import type { LessonCtx } from './ui'
 
 export const L4_NOTE_KEYS = ['설계 담당', '분석 담당', '기록 담당', '처진 곳', '다시 볼 근거', '판단'] as const
 export const PLAN_KEYS = ['바꿀 위치', '예상 효과'] as const
 
-const draftKey = (group: number) => `lessons:g${group}:l4-draft`
-
-function loadDraft(group: number): Design | null {
-  try {
-    return parseDesign(window.sessionStorage.getItem(draftKey(group)) ?? '')
-  } catch {
-    return null
-  }
-}
-
 export default function Lesson4({ p, stepId }: LessonCtx) {
   const r = p.record
   const { save } = useSaver()
-  const [design, setDesign] = useState<Design>(() => startDesign(r))
+  // 그리는 도면은 기록(labDraft)에 바로 저장한다. 계산에 실패해도 5차시가 이 도면에서 이어 간다.
+  const [design, setDesign] = useDraft<Design>(startDesign(r), (d) => ({ labDraft: cloneDesign(d) }))
+  const [from] = useState(() => startFrom(r))
   const [wait, setWait] = useState<string | null>(null)
 
-  // 읽기만 effect에서 한다. 쓰기를 effect에 두면 Strict Mode 이중 실행 때 초기 도면이 임시본을 덮어쓴다.
-  useEffect(() => {
-    setDesign(loadDraft(p.group) ?? startDesign(r))
-  }, [p.group])
-  const editDesign = (d: Design) => {
-    setDesign(d)
-    try {
-      window.sessionStorage.setItem(draftKey(p.group), serializeDesign(d))
-    } catch {
-      /* 임시 보관 실패는 무시 */
-    }
-  }
-
-  const savedHere = !!r.lab && sameDesign(r.lab, design)
-  const result = savedHere ? r.labRun : undefined
-  const source = r.lab ? '저장된 4차시 도면' : r.ideas[0] ? '3차시 선택안' : '기본 도로'
+  const result = runFor(r, design)
+  const state = labState(result, !!wait)
+  const mat = material(design)
 
   const test = () => {
     const out = runSafely(p.run, design, 'bus')
     if (out.status === 'waiting') return setWait(out.message)
     setWait(null)
-    save(labPatch(design, out.run))
+    save(labTryPatch(design, out.run))
   }
 
   if (stepId === 'roles') return <Roles p={p} />
@@ -59,8 +41,9 @@ export default function Lesson4({ p, stepId }: LessonCtx) {
   if (stepId === 'design')
     return (
       <div className={s.stack}>
-        <p className={s.notice}>시작 도면: {source}. 그리는 도면은 이 기기에 임시 보관되고, 공통 실험을 하면 결과와 함께 기록에 저장돼요.</p>
-        <GridEditor value={design} onChange={editDesign} label="4차시 평면 교량 설계" />
+        <p className={s.notice}>시작 도면: {START_TEXT[from]}. 그리는 도면은 기록에 자동 저장되고(계산에 실패해도 보존), 공통 실험을 하면 결과도 함께 남아요.</p>
+        {mat.common > mat.limit && <p className={s.warn}>공통 재료 {mat.common.toFixed(1)}m가 한도 {mat.limit}m를 넘어요. 4차시 비교 실험은 할 수 있지만 5차시 실험 전에는 줄여야 해요.</p>}
+        <GridEditor value={design} onChange={setDesign} label="4차시 평면 교량 설계" />
       </div>
     )
 
@@ -90,20 +73,21 @@ export default function Lesson4({ p, stepId }: LessonCtx) {
               마을버스로 공통 실험
             </button>
             <span className={s.muted}>모든 모둠 같은 하중·지지·배율</span>
+            <span className={state === 'ok' || state === 'none' ? s.tag : `${s.tag} ${s.tagWarn}`} role="status" aria-label="실험 상태">{LAB_STATE_TEXT[state]}</span>
           </div>
           {extraMembers(design) === 0 && <p className={s.warn}>도로 위에 부재를 먼저 그려야 실험할 수 있어요.</p>}
-          {wait && <p className={s.notice} role="status">{wait} 도면은 임시 보관돼 있어요.</p>}
-          {r.labRun && !savedHere && <p className={s.notice}>도면이 저장된 실험 이후 바뀌었어요. 다시 실험하면 새 도면과 결과가 함께 저장돼요.</p>}
+          {wait && <p className={s.notice} role="status">{wait} 그린 도면은 기록에 저장돼 있어요.</p>}
+          {!result && r.labRun && !sameDesign(r.labRun.design, design) && (
+            <p className={s.notice}>정상 실험 기록은 이전 도면 기준이에요({runLabel(r.labRun)}). 다시 실험하면 지금 도면의 결과가 남아요.</p>
+          )}
           <Spot p={p} design={design} run={result} />
         </div>
         <div className={s.stack}>
           <DraftText label="왜 그곳이 많이 처졌을까요? (해석)" rows={3} value={r.interpretation} toPatch={(interpretation) => ({ interpretation })} />
-          {result && !comparable(result) && <p className={s.warn}>불안정한 구조예요. 실패도 탐구 결과예요 — 연결이 빠진 점(붉은 점)을 찾아 해석에 적어요.</p>}
-          {r.interpretation.trim() ? (
-            <Aid p={p} kind="coach" student={r.interpretation} title="도움 질문" fallback={<p style={{ margin: 0 }}>처진 곳 주변의 부재는 당겨질까요, 눌릴까요? 삼각형을 하나 더 만든다면 어디일까요?</p>} />
-          ) : (
-            <p className={s.muted}>해석을 먼저 쓰면 도움 질문이 열려요.</p>
+          {result && !comparable(result) && (
+            <p className={s.warn}>불안정한 구조예요. 실패도 탐구 결과예요 — 연결이 빠진 점(붉은 점)을 찾아 해석에 적어요. 이 도면은 기록에 남아 5차시에서 이어서 고칠 수 있어요.</p>
           )}
+          <Aid p={p} kind="coach" student={r.interpretation} title="도움 질문" fallback={<p style={{ margin: 0 }}>처진 곳 주변의 부재는 당겨질까요, 눌릴까요? 삼각형을 하나 더 만든다면 어디일까요?</p>} />
         </div>
       </div>
     )
@@ -135,7 +119,7 @@ function Roles({ p }: Pick<LessonCtx, 'p'>) {
   )
 }
 
-function Spot({ p, design, run }: Pick<LessonCtx, 'p'> & { design: Design; run: LessonCtx['p']['record']['labRun'] }) {
+function Spot({ p, design, run }: Pick<LessonCtx, 'p'> & { design: Design; run: Run | undefined }) {
   const r = p.record
   const [f, set] = useFields(r.notes[4] ?? '', L4_NOTE_KEYS, (t) => notePatch(r, 4, t))
   const m = /x=(\d+)/.exec(f['처진 곳'] ?? '')
@@ -151,10 +135,12 @@ function Spot({ p, design, run }: Pick<LessonCtx, 'p'> & { design: Design; run: 
 function Compare({ p, design }: Pick<LessonCtx, 'p'> & { design: Design }) {
   const r = p.record
   const [f, set] = useFields(r.notes[4] ?? '', L4_NOTE_KEYS, (t) => notePatch(r, 4, t))
+  const shown = r.labRun ? { d: r.lab ?? r.labRun.design, run: r.labRun, label: '4차시 정상 실험 도면과 결과' } : r.labTry ? { d: r.labTry.design, run: r.labTry, label: '4차시 마지막 시도(계산 실패)' } : { d: design, run: undefined, label: '아직 실험하지 않은 도면' }
   return (
     <div className={s.split}>
       <Card title="우리 실험">
-        <DesignView design={r.lab ?? design} run={r.labRun} label="저장된 4차시 도면과 실험" />
+        <DesignView design={shown.d} run={shown.run} label={shown.label} />
+        {!r.labRun && r.labTry && <p className={s.warn}>정상 계산된 실험이 아직 없어요. 마지막 시도({runLabel(r.labTry)})를 보며 원인을 찾아요.</p>}
         {parseFields(r.notes[4])['처진 곳'] && <p className={s.muted}>표시한 처진 곳: {parseFields(r.notes[4])['처진 곳']}</p>}
       </Card>
       <div className={s.stack}>
@@ -186,7 +172,7 @@ function Plan({ p }: Pick<LessonCtx, 'p'>) {
         ))}
       </div>
       <Example>바꿀 위치: 가운데 x=6 위쪽에 대각선 추가 / 예상 효과: 가운데 처짐이 줄어든다</Example>
-      {!r.lab && <p className={s.warn}>저장된 실험 도면이 없어요. 5차시는 저장된 원본 도면으로 시작하니 공통 실험을 먼저 해요.</p>}
+      {!r.labRun && <p className={s.warn}>정상 계산된 공통 실험이 아직 없어요. 그래도 5차시는 지금 최신 도면에서 이어서 고칠 수 있어요.</p>}
     </Card>
   )
 }
